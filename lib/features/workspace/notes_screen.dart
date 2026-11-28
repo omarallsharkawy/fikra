@@ -142,11 +142,10 @@ class _ProductNotesScreenState extends State<ProductNotesScreen> {
             onChanged: (v) {
               w.query = v;
               _search?.cancel();
-              final project = w.selectedProjectId;
-              _search = Timer(
-                const Duration(milliseconds: 350),
-                () => project == w.selectedProjectId ? w.search(v) : null,
-              );
+              final scope = w.scope;
+              _search = Timer(const Duration(milliseconds: 350), () {
+                if (mounted && scope == w.scope) unawaited(w.search(v));
+              });
             },
             onSubmitted: (v) {
               _search?.cancel();
@@ -171,82 +170,102 @@ class _ProductNotesScreenState extends State<ProductNotesScreen> {
               padding: EdgeInsets.all(20),
               child: Center(child: CircularProgressIndicator()),
             ),
-          ..._notes(context, r),
         ],
-        if (ProductEnvironment.previewOf(context)) const DevelopmentBanner(),
       ];
       return RdPage(
         title: greeting,
         header: empty ? const SizedBox.shrink() : null,
         body: RefreshIndicator(
           onRefresh: w.retryWorkspace,
-          child: ListView(
-            padding: EdgeInsetsDirectional.fromSTEB(16, 0, 16, 16 + NavigationInset.of(context)),
+          child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            children: children,
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverMainAxisGroup(
+                  slivers: [
+                    SliverList.list(children: children),
+                    if (!empty) ..._noteSlivers(context, r),
+                    if (ProductEnvironment.previewOf(context)) const SliverToBoxAdapter(child: DevelopmentBanner()),
+                  ],
+                ),
+              ),
+              const SliverToBoxAdapter(child: NavigationInsetSpacer(extra: 16)),
+            ],
           ),
         ),
       );
     },
   );
-  List<Widget> _notes(BuildContext context, ProductRuntime r) {
+  List<Widget> _noteSlivers(BuildContext context, ProductRuntime r) {
     final w = r.workspace, l = context.l10n;
+    final hidden = r.undo.hiddenIds;
+    bool visible(String id) => !hidden.contains(id) && (_tag == null || r.tags.assignments[id]?.contains(_tag) == true);
+
+    const emptyPadding = EdgeInsets.symmetric(vertical: 36, horizontal: 8);
+    final noNotes = SliverToBoxAdapter(
+      child: Padding(
+        padding: emptyPadding,
+        child: RdText(l.rdNone, color: context.rd.muted, align: TextAlign.center),
+      ),
+    );
     final results = w.results;
     if (results != null) {
-      final values = results
-          .where((n) => !r.undo.hiddenIds.contains(n.noteId))
-          .where((n) => _tag == null || r.tags.assignments[n.noteId]?.contains(_tag) == true)
-          .toList();
+      final values = results.where((note) => visible(note.noteId)).toList();
       return [
-        if (values.isEmpty && !w.searching)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 8),
-            child: RdText(l.rdNone, color: context.rd.muted, align: TextAlign.center),
-          ),
-        for (final n in values)
-          ProductIdeaCard(
-            key: ValueKey('product-note-${n.noteId}'),
-            title: rdNoteTitle(context, n.title, n.content),
-            content: n.content,
-            tags: r.tags.forNote(n.noteId),
-            onOpen: () => context.push('/note/${n.noteId}'),
-          ),
+        if (values.isEmpty && !w.searching) noNotes,
+        SliverList.builder(
+          itemCount: values.length,
+          itemBuilder: (context, index) {
+            final note = values[index];
+            return _card(context, r, note.noteId, note.title, note.content);
+          },
+        ),
       ];
     }
-    final now = DateTime.now();
-    bool today(KnowledgeNote n) {
-      final d = n.createdAt.toLocal();
-      return d.year == now.year && d.month == now.month && d.day == now.day;
-    }
 
-    final values = w.notes
-        .where((n) => !r.undo.hiddenIds.contains(n.id))
-        .where((n) => _tag == null || r.tags.assignments[n.id]?.contains(_tag) == true)
-        .toList();
+    final today = <KnowledgeNote>[], earlier = <KnowledgeNote>[];
+    final now = DateTime.now();
+    for (final note in w.notes) {
+      if (!visible(note.id)) continue;
+      final local = note.createdAt.toLocal();
+      (DateUtils.isSameDay(local, now) ? today : earlier).add(note);
+    }
     return [
-      if (values.isEmpty && !w.loading)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 8),
-          child: RdText(l.rdNone, color: context.rd.muted, align: TextAlign.center),
-        ),
-      for (final isToday in [true, false]) ...[
-        if (values.any((n) => today(n) == isToday)) ...[
-          Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(2, isToday || !values.any(today) ? 12 : 2, 2, 8),
-            child: RdText(isToday ? l.rdToday : l.rdEarlier, size: 13, color: context.rd.muted),
-          ),
-          for (final n in values.where((n) => today(n) == isToday))
-            ProductIdeaCard(
-              key: ValueKey('product-note-${n.id}'),
-              title: rdNoteTitle(context, n.title, n.content),
-              content: n.content,
-              tags: r.tags.forNote(n.id),
-              processing: n.processing.pending,
-              onOpen: () => context.push('/note/${n.id}'),
+      if (today.isEmpty && earlier.isEmpty && !w.loading) noNotes,
+      for (final (label, top, notes) in [(l.rdToday, 12.0, today), (l.rdEarlier, today.isEmpty ? 12.0 : 2.0, earlier)])
+        if (notes.isNotEmpty) ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(2, top, 2, 8),
+              child: RdText(label, size: 13, color: context.rd.muted),
             ),
+          ),
+          SliverList.builder(
+            itemCount: notes.length,
+            itemBuilder: (context, index) {
+              final note = notes[index];
+              return _card(context, r, note.id, note.title, note.content, processing: note.processing.pending);
+            },
+          ),
         ],
-      ],
     ];
   }
+
+  Widget _card(
+    BuildContext context,
+    ProductRuntime r,
+    String id,
+    String? title,
+    String content, {
+    bool processing = false,
+  }) => ProductIdeaCard(
+    key: ValueKey('product-note-$id'),
+    title: rdNoteTitle(context, title, content),
+    content: content,
+    tags: r.tags.forNote(id),
+    processing: processing,
+    onOpen: () => context.push('/note/$id'),
+  );
 }

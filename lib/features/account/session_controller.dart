@@ -37,11 +37,18 @@ class SessionController extends ChangeNotifier {
   String? _pendingGoogleIdToken;
   bool get needsGoogleName => _pendingGoogleIdToken != null;
   int epoch = 0;
+  int _noticeSeq = 0;
   Future<TokenPair>? _refreshing;
   Future<void> _vaultQueue = Future.value();
+  final ValueNotifier<SessionStage> stageListenable = ValueNotifier<SessionStage>(SessionStage.restoring);
+  final ValueNotifier<(int, String?)> boundaryListenable = ValueNotifier<(int, String?)>((0, null));
   bool _disposed = false;
+  bool _restoring = false;
   void _emit() {
-    if (!_disposed) notifyListeners();
+    if (_disposed) return;
+    stageListenable.value = stage;
+    boundaryListenable.value = (epoch, account?.id);
+    notifyListeners();
   }
 
   Future<void> _store(Future<void> Function() action) {
@@ -51,16 +58,26 @@ class SessionController extends ChangeNotifier {
   }
 
   Future<void> restore() async {
+    if (_restoring) return;
+    _restoring = true;
     final ticket = epoch;
+    if (failure != null) {
+      failure = null;
+      _emit();
+    }
+    var hasSafeVaultPair = false;
     try {
       var pair = await vault.read();
       if (_disposed || ticket != epoch) return;
       if (pair == null) {
         stage = SessionStage.unauthenticated;
       } else {
+        hasSafeVaultPair = true;
         var rotated = false;
         if (!pair.expiresAt.isAfter(clock().add(const Duration(seconds: 30)))) {
+          hasSafeVaultPair = false;
           pair = await _rotate(pair, ticket);
+          hasSafeVaultPair = true;
           rotated = true;
         }
         Account account;
@@ -68,14 +85,27 @@ class SessionController extends ChangeNotifier {
           account = await repository.currentAccount(pair);
         } on ProductFailure catch (error) {
           if (error.kind != FailureKind.unauthorized || rotated) rethrow;
+          hasSafeVaultPair = false;
           pair = await _rotate(pair, ticket);
+          hasSafeVaultPair = true;
           account = await repository.currentAccount(pair);
         }
         await _install(SessionGrant(account, tokens: pair), ticket);
       }
     } catch (error) {
       if (_disposed || ticket != epoch) return;
-      failure = ProductFailure.from(error);
+      final problem = ProductFailure.from(error);
+      final transient =
+          problem.kind == FailureKind.uncertain ||
+          problem.kind == FailureKind.unavailable ||
+          problem.kind == FailureKind.quota;
+      failure = problem;
+      if (hasSafeVaultPair && transient) {
+        // Keep persisted tokens intact on offline/transient failures so the
+        // user can retry without losing their session.
+        stage = SessionStage.restoring;
+        return;
+      }
       stage = SessionStage.expired;
       try {
         await _store(() async {
@@ -84,13 +114,16 @@ class SessionController extends ChangeNotifier {
       } catch (_) {
         failure = const ProductFailure(FailureKind.unavailable);
       }
+    } finally {
+      _restoring = false;
+      if (!_disposed && ticket == epoch) _emit();
     }
-    _emit();
   }
 
   void show(SessionStage next) {
     if (busy) return;
     _pendingGoogleIdToken = null;
+    _noticeSeq++;
     stage = next;
     if (!coolingDown) failure = null;
     notice = null;
@@ -99,6 +132,7 @@ class SessionController extends ChangeNotifier {
 
   Future<void> _action(Future<void> Function(int ticket) work) async {
     if (busy || coolingDown) return;
+    _noticeSeq++;
     busy = true;
     failure = null;
     notice = null;
@@ -199,10 +233,17 @@ class SessionController extends ChangeNotifier {
       });
     }
     if (ticket != epoch || _disposed) return;
+    _noticeSeq++;
     account = grant.account;
     _pendingGoogleIdToken = null;
+    googleActive = false;
     tokens = grant.tokens;
     stage = SessionStage.authenticated;
+    failure = null;
+    notice = null;
+    busy = false;
+    epoch++;
+    _emit();
   }
 
   Future<void> recover(String address) => _action((ticket) async {
@@ -216,10 +257,30 @@ class SessionController extends ChangeNotifier {
     await _action((ticket) async {
       await repository.confirmRecovery(token, password, email: email);
       if (ticket != epoch || _disposed) return;
-      // Reset succeeds without creating a replacement session.
-      await signOut();
+      // Reset succeeds without creating a replacement session; fence any active
+      // session/refresh/restore while keeping busy=true until cleanup completes.
+      final old = tokens;
+      final hadActiveSession = old != null || account != null || _restoring;
+      _noticeSeq++;
+      _retryWake?.cancel();
+      retryAt = null;
+      if (hadActiveSession) epoch++;
+      account = null;
+      tokens = null;
+      _refreshing = null;
+      stage = SessionStage.unauthenticated;
+      failure = null;
       notice = 'reset';
-      _emit();
+      try {
+        await _store(vault.clear);
+      } catch (_) {
+        /* Best-effort local vault clear after password reset. */
+      }
+      if (old != null) unawaited(repository.logout(old).catchError((Object _) => false));
+      if (hadActiveSession && !_disposed) {
+        busy = false;
+        _emit();
+      }
     });
   }
 
@@ -270,23 +331,26 @@ class SessionController extends ChangeNotifier {
       tokens = replacement;
       _emit();
       return replacement;
-    } catch (_) {
+    } catch (error) {
       // An uncertain refresh must never replay the possibly rotated token.
-      if (ticket == epoch && !_disposed) await expire();
+      if (ticket == epoch && !_disposed) await expire(reason: ProductFailure.from(error));
       rethrow;
     }
   }
 
-  Future<void> expire() async {
+  Future<void> expire({ProductFailure? reason}) async {
     _pendingGoogleIdToken = null;
     googleActive = false;
     _retryWake?.cancel();
     retryAt = null;
+    _noticeSeq++;
     epoch++;
     account = null;
     tokens = null;
     busy = false;
     stage = SessionStage.expired;
+    notice = null;
+    if (reason != null) failure = reason;
     _refreshing = null;
     _emit();
     try {
@@ -303,6 +367,7 @@ class SessionController extends ChangeNotifier {
     _retryWake?.cancel();
     retryAt = null;
     final old = tokens;
+    final signOutSeq = ++_noticeSeq;
     epoch++;
     account = null;
     tokens = null;
@@ -312,21 +377,20 @@ class SessionController extends ChangeNotifier {
     notice = 'localLogout';
     _refreshing = null;
     _emit();
-    final ticket = epoch;
     var cleared = true;
     try {
       await _store(vault.clear);
     } catch (_) {
       cleared = false;
     }
-    if (!cleared && ticket == epoch && !_disposed) {
+    if (!cleared && signOutSeq == _noticeSeq && !_disposed) {
       notice = null;
       failure = const ProductFailure(FailureKind.unavailable);
       _emit();
     }
     try {
       final revoked = await repository.logout(old);
-      if (ticket == epoch && !_disposed) {
+      if (signOutSeq == _noticeSeq && !_disposed) {
         notice = revoked
             ? 'logout'
             : cleared
@@ -345,6 +409,8 @@ class SessionController extends ChangeNotifier {
     _pendingGoogleIdToken = null;
     _retryWake?.cancel();
     epoch++;
+    stageListenable.dispose();
+    boundaryListenable.dispose();
     super.dispose();
   }
 }

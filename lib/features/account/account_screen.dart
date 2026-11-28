@@ -98,9 +98,9 @@ class _ProductAccountScreenState extends State<ProductAccountScreen> {
         if (_register) {
           // The deployed registration schema requires name. Keep a device copy
           // for local profile edits until a profile update endpoint is available.
-          final address = _email, name = _name;
+          final address = _email, name = _name, epoch = s.epoch;
           await s.register(address, _password, name: name);
-          if (s.stage == SessionStage.awaitingVerification && s.failure == null) {
+          if (mounted && s.epoch == epoch && s.stage == SessionStage.awaitingVerification && s.failure == null) {
             await r.profile.stageRegistration(address, name);
           }
         } else {
@@ -133,8 +133,18 @@ class _ProductAccountScreenState extends State<ProductAccountScreen> {
           ProductWelcome(
             busy: s.busy,
             preview: preview,
-            onSignup: enabled ? () => _screen(register: true) : null,
-            onLogin: enabled ? () => _screen(register: false) : null,
+            onSignup: enabled
+                ? () {
+                    _screen(register: true);
+                    s.show(s.stage);
+                  }
+                : null,
+            onLogin: enabled
+                ? () {
+                    _screen(register: false);
+                    s.show(s.stage);
+                  }
+                : null,
             onSample: enabled ? () => s.login('reader@example.invalid', 'fixture-only') : null,
             onEmpty: enabled ? () => s.login('other@example.invalid', 'fixture-only') : null,
           ),
@@ -314,7 +324,7 @@ class _ProductAccountScreenState extends State<ProductAccountScreen> {
                   return;
                 }
                 _screen(register: false, login: verifying || recovery);
-                if (verifying || recovery) s.show(SessionStage.unauthenticated);
+                s.show(verifying || recovery ? SessionStage.unauthenticated : s.stage);
               }
             : null,
         children: children,

@@ -1,16 +1,16 @@
-import '../../core/widgets/smart_text.dart';
-import '../../core/widgets/smart_input.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 
 import '../../app/composer_navigation.dart';
 import '../../app/product_runtime.dart';
 import '../../core/format.dart';
 import '../../core/theme/redesign_tokens.dart';
 import '../../core/widgets/redesign_widgets.dart';
+import '../../core/widgets/smart_input.dart';
+import '../../core/widgets/smart_text.dart';
 import '../../l10n/localizations.dart';
 import '../workspace/product_widgets.dart';
 import '../workspace/tag_picker.dart';
@@ -44,21 +44,22 @@ class _ComposerState extends State<ProductComposerScreen> {
   Future<void> _transcribe(ProductRuntime r) async {
     if (_transcribing) return;
     setState(() => _transcribing = true);
-    final account = r.workspace.accountId, project = r.workspace.selectedProjectId;
+    final scope = r.workspace.scope;
     try {
       if (r.capture.state == CaptureState.recording) await r.capture.stop();
-      if (!mounted || account != r.workspace.accountId || project != r.workspace.selectedProjectId) return;
+      if (!mounted || scope != r.workspace.scope || !identical(_runtime, r)) return;
       await r.capture.transcribe();
-      if (mounted && account == r.workspace.accountId && project == r.workspace.selectedProjectId) _consume(r);
+      if (mounted && scope == r.workspace.scope && identical(_runtime, r)) _consume(r);
     } finally {
       if (mounted) setState(() => _transcribing = false);
     }
   }
 
   Future<void> _close(ProductRuntime r) async {
+    final scope = r.workspace.scope;
     unawaited(r.workspace.flushDraft());
     await r.capture.close();
-    if (mounted) ComposerNavigation.closeOf(context);
+    if (mounted && scope == r.workspace.scope && identical(_runtime, r)) ComposerNavigation.closeOf(context);
   }
 
   @override
@@ -80,7 +81,7 @@ class _ComposerState extends State<ProductComposerScreen> {
       final locked = w.busy || w.pendingAttempt != null || !w.draftsReady;
       if (c.state == CaptureState.review && !identical(_usedClip, c.clip)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _consume(r);
+          if (mounted && identical(_runtime, r)) _consume(r);
         });
       }
       final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
@@ -89,33 +90,42 @@ class _ComposerState extends State<ProductComposerScreen> {
           MediaQuery.viewInsetsOf(context).bottom -
           MediaQuery.paddingOf(context).vertical;
       final compact = keyboard && available < 260;
-      final save = RdButton(
-        w.pendingAttempt == null
-            ? l.rdSave
-            : keyboard
-            ? l.actionStripRetry
-            : l.productReconcileTheSameSaveAttempt,
-        key: const ValueKey('save-product-note'),
-        loading: w.busy,
-        onPressed:
-            c.active ||
-                w.selected == null ||
-                !w.draftsReady ||
-                w.coolingDown ||
-                (w.pendingAttempt == null && w.draft.content.trim().isEmpty)
-            ? null
-            : () async {
-                final account = w.accountId, project = w.selectedProjectId;
-                final saved = await w.save();
-                if (saved == null || account != w.accountId || project != w.selectedProjectId) return;
-                c.clearAfterSave();
-                unawaited(r.tags.bind(account));
-                if (context.mounted) {
-                  context.go('/notes');
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(SnackBar(content: SmartText(l.rdSaved), behavior: SnackBarBehavior.floating));
-                }
-              },
+      final attemptProject = w.pendingAttempt?.projectId;
+      final wrongProject = attemptProject != null && attemptProject != w.selectedProjectId;
+      final problem = w.failure ?? w.attemptFailure;
+      final save = ValueListenableBuilder<bool>(
+        valueListenable: w.draftHasContentListenable,
+        builder: (context, hasContent, _) => RdButton(
+          w.pendingAttempt == null
+              ? l.rdSave
+              : keyboard
+              ? l.actionStripRetry
+              : l.productReconcileTheSameSaveAttempt,
+          key: const ValueKey('save-product-note'),
+          loading: w.busy,
+          onPressed:
+              c.active ||
+                  w.selected == null ||
+                  !w.draftsReady ||
+                  w.coolingDown ||
+                  wrongProject ||
+                  (w.pendingAttempt == null && !hasContent)
+              ? null
+              : () async {
+                  final account = w.accountId, scope = w.scope;
+                  final saved = await w.save();
+                  if (saved == null || !mounted || scope != w.scope || !identical(_runtime, r)) return;
+                  c.clearAfterSave();
+                  unawaited(r.tags.bind(account));
+                  if (context.mounted) {
+                    final messenger = ScaffoldMessenger.of(context);
+                    context.go('/notes');
+                    messenger.showSnackBar(
+                      SnackBar(content: SmartText(l.rdSaved), behavior: SnackBarBehavior.floating),
+                    );
+                  }
+                },
+        ),
       );
       return PopScope(
         onPopInvokedWithResult: (didPop, _) {
@@ -136,15 +146,19 @@ class _ComposerState extends State<ProductComposerScreen> {
                       children: [
                         RdIconButton('x', label: l.rdCancel, onPressed: () => _close(r)),
                         const Spacer(),
-                        if (!w.draft.titleVisible)
-                          Semantics(
-                            button: true,
-                            child: InkWell(
-                              onTap: locked ? null : () => w.updateDraft(titleVisible: true),
-                              borderRadius: BorderRadius.circular(99),
-                              child: SizedBox(height: 44, child: Center(child: RdChip(l.rdAddt))),
-                            ),
-                          ),
+                        ValueListenableBuilder<int>(
+                          valueListenable: w.draftListenable,
+                          builder: (context, _, _) => w.draft.titleVisible
+                              ? const SizedBox.shrink()
+                              : Semantics(
+                                  button: true,
+                                  child: InkWell(
+                                    onTap: locked ? null : () => w.updateDraft(titleVisible: true),
+                                    borderRadius: BorderRadius.circular(99),
+                                    child: SizedBox(height: 44, child: Center(child: RdChip(l.rdAddt))),
+                                  ),
+                                ),
+                        ),
                       ],
                     ),
                   ),
@@ -155,7 +169,7 @@ class _ComposerState extends State<ProductComposerScreen> {
                     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                     children: [
                       if (w.loading && w.selected == null) const Center(child: CircularProgressIndicator()),
-                      if (w.failure != null) ProductFailureView(w.failure!, onRetry: w.retryWorkspace),
+                      if (problem != null) ProductFailureView(problem, onRetry: w.retryWorkspace),
                       if (w.draftFailure) ...[
                         RdText(l.rdDraftFailed, size: 13, color: context.rd.red),
                         RdButton(
@@ -166,45 +180,56 @@ class _ComposerState extends State<ProductComposerScreen> {
                       ],
                       if (w.pendingAttempt != null) ...[
                         RdText(l.productASaveAttemptIsUnresolvedRetryItsOriginal, size: 13, color: context.rd.muted),
-                        if (w.pendingAttempt!.projectId != w.selectedProjectId)
+                        if (wrongProject && w.projects.any((project) => project.id == attemptProject))
                           TextButton(
-                            onPressed: () => w.selectProject(w.pendingAttempt!.projectId),
+                            onPressed: () => w.selectProject(attemptProject),
                             child: SmartText(l.productReturnToThePendingAttemptSProject),
                           ),
                       ],
                       if (w.canReviewFailedAttempt)
                         TextButton(
                           onPressed: () async {
+                            final scope = w.scope, attempt = w.pendingAttempt;
                             final yes = await rdConfirm(
                               context,
                               title: l.productReviewFailedSave,
                               message: l.productNewIntentionalSaveExplanation,
                               confirm: l.productReviewFailedSave,
                             );
-                            if (yes && context.mounted) await w.reviewFailedAttempt();
+                            if (yes && context.mounted && scope == w.scope && identical(attempt, w.pendingAttempt)) {
+                              await w.reviewFailedAttempt();
+                            }
                           },
                           child: SmartText(l.productReviewFailedSave),
                         ),
-                      if (w.draft.titleVisible)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: _DraftField(
-                            key: ValueKey('capture-title-${w.selectedProjectId}'),
-                            value: w.draft.title,
-                            hint: l.rdTph,
-                            title: true,
-                            enabled: !locked,
-                            onChanged: (v) => w.updateDraft(title: v),
-                          ),
+                      ValueListenableBuilder<int>(
+                        valueListenable: w.draftListenable,
+                        builder: (context, _, _) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (w.draft.titleVisible)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: _DraftField(
+                                  key: ValueKey('capture-title-${w.selectedProjectId}'),
+                                  value: w.draft.title,
+                                  hint: l.rdTph,
+                                  title: true,
+                                  enabled: !locked,
+                                  onChanged: (v) => w.updateDraft(title: v, fromInput: true),
+                                ),
+                              ),
+                            _DraftField(
+                              key: ValueKey('capture-content-${w.selectedProjectId}'),
+                              value: w.draft.content,
+                              hint: l.rdCph,
+                              enabled: !locked,
+                              onChanged: (v) => w.updateDraft(content: v, fromInput: true),
+                            ),
+                          ],
                         ),
-                      _DraftField(
-                        key: ValueKey('capture-content-${w.selectedProjectId}'),
-                        value: w.draft.content,
-                        hint: l.rdCph,
-                        enabled: !locked,
-                        onChanged: (v) => w.updateDraft(content: v),
                       ),
-                      if (c.failure != null) ProductFailureView(c.failure!),
+                      if (c.failure != null) ProductFailureView(c.failure!, onOpenSettings: openAppSettings),
                       if (c.state == CaptureState.recording) ...[
                         RdCard(
                           ai: true,
@@ -234,11 +259,16 @@ class _ComposerState extends State<ProductComposerScreen> {
                             },
                           ),
                         ),
-                        RdText(
-                          '${Fmt.duration(c.elapsed.inMilliseconds)} / 1:00',
-                          key: const ValueKey('recording-time'),
-                          size: 12,
-                          color: context.rd.muted,
+                        RepaintBoundary(
+                          child: ValueListenableBuilder<Duration>(
+                            valueListenable: c.elapsedListenable,
+                            builder: (context, elapsed, _) => RdText(
+                              '${Fmt.duration(elapsed.inMilliseconds)} / 1:00',
+                              key: const ValueKey('recording-time'),
+                              size: 12,
+                              color: context.rd.muted,
+                            ),
+                          ),
                         ),
                       ],
                       if (c.active && c.state != CaptureState.recording)
@@ -255,14 +285,22 @@ class _ComposerState extends State<ProductComposerScreen> {
                         ),
                       if (c.clip != null && !c.active)
                         TextButton(onPressed: c.close, child: SmartText(l.productDiscardRecording)),
-                      for (final tag in r.tags.tags.where((tag) => w.draft.tagIds.contains(tag.id)))
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: RdChip(tag.label, small: true),
-                          ),
+                      ValueListenableBuilder<int>(
+                        valueListenable: w.draftListenable,
+                        builder: (context, _, _) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final tag in r.tags.tags.where((tag) => w.draft.tagIds.contains(tag.id)))
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: RdChip(tag.label, small: true),
+                                ),
+                              ),
+                          ],
                         ),
+                      ),
                       for (final pdf in c.localPdfs)
                         ListTile(
                           contentPadding: EdgeInsets.zero,
@@ -297,21 +335,18 @@ class _ComposerState extends State<ProductComposerScreen> {
                               onPressed: locked || r.tags.loading
                                   ? null
                                   : () async {
-                                      final account = w.accountId, project = w.selectedProjectId;
+                                      final scope = w.scope;
                                       final selected = await pickNoteTags(context, r.tags, w.draft.tagIds);
-                                      if (mounted &&
-                                          selected != null &&
-                                          account == w.accountId &&
-                                          project == w.selectedProjectId) {
+                                      if (mounted && selected != null && scope == w.scope && identical(_runtime, r)) {
                                         w.updateDraft(tagIds: selected);
                                       }
                                     },
                             ),
                           ];
-                          final count = RdText(
-                            Fmt.number(l, w.draft.content.length),
-                            size: 12,
-                            color: context.rd.muted,
+                          final count = ValueListenableBuilder<int>(
+                            valueListenable: w.draftLengthListenable,
+                            builder: (context, length, _) =>
+                                RdText(Fmt.number(l, length), size: 12, color: context.rd.muted),
                           );
                           return MediaQuery.textScalerOf(context).scale(13) > 18 || constraints.maxWidth < 288
                               ? Wrap(
@@ -330,10 +365,15 @@ class _ComposerState extends State<ProductComposerScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (!keyboard && w.draft.content.trim().isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: RdText(l.rdSh, size: 13, color: context.rd.muted),
+                      if (!keyboard)
+                        ValueListenableBuilder<bool>(
+                          valueListenable: w.draftHasContentListenable,
+                          builder: (context, hasContent, _) => hasContent
+                              ? const SizedBox.shrink()
+                              : Padding(
+                                  padding: const EdgeInsets.only(bottom: 6),
+                                  child: RdText(l.rdSh, size: 13, color: context.rd.muted),
+                                ),
                         ),
                       if (keyboard) const SizedBox(height: 44),
                       if (keyboard)
@@ -357,12 +397,9 @@ class _ComposerState extends State<ProductComposerScreen> {
                               onPressed: locked || r.tags.loading
                                   ? null
                                   : () async {
-                                      final account = w.accountId, project = w.selectedProjectId;
+                                      final scope = w.scope;
                                       final selected = await pickNoteTags(context, r.tags, w.draft.tagIds);
-                                      if (mounted &&
-                                          selected != null &&
-                                          account == w.accountId &&
-                                          project == w.selectedProjectId) {
+                                      if (mounted && selected != null && scope == w.scope && identical(_runtime, r)) {
                                         w.updateDraft(tagIds: selected);
                                       }
                                     },
@@ -451,10 +488,7 @@ class _DraftFieldState extends State<_DraftField> {
       keyboardType: widget.title ? TextInputType.text : TextInputType.multiline,
       textInputAction: widget.title ? TextInputAction.next : TextInputAction.newline,
       maxLines: null,
-      onChanged: (v) {
-        widget.onChanged(v);
-        setState(() {});
-      },
+      onChanged: widget.onChanged,
       style: RdTokens.style(
         context,
         size: widget.title ? 22 : 17,

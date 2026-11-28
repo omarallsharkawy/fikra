@@ -28,12 +28,14 @@ class _ProductGraphScreenState extends ConsumerState<ProductGraphScreen> {
   String? _project;
   int _revision = -1;
   bool _coach = true;
+  bool _dirty = true, _visible = false, _loadScheduled = false;
   @override
   void initState() {
     super.initState();
     _runtime = ref.read(productRuntimeProvider);
+    _project = _runtime!.workspace.selectedProjectId;
+    _revision = _runtime!.workspace.knowledgeRevision;
     _runtime!.workspace.addListener(_changed);
-    _changed();
     unawaited(_loadCoach());
   }
 
@@ -61,14 +63,31 @@ class _ProductGraphScreenState extends ConsumerState<ProductGraphScreen> {
     }
   }
 
-  void _changed() {
-    final id = _runtime!.workspace.selectedProjectId;
-    if (_project == id && _revision == _runtime!.workspace.knowledgeRevision) return;
-    _project = id;
-    _revision = _runtime!.workspace.knowledgeRevision;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _visible = TickerMode.valuesOf(context).enabled;
+    if (_visible && _dirty) _scheduleLoad();
+  }
+
+  void _scheduleLoad() {
+    if (_loadScheduled) return;
+    _loadScheduled = true;
     scheduleMicrotask(() {
-      if (mounted) _runtime!.workspace.loadGraph();
+      _loadScheduled = false;
+      if (!mounted || !_visible || !_dirty) return;
+      _dirty = false;
+      unawaited(_runtime!.workspace.loadGraph());
     });
+  }
+
+  void _changed() {
+    final w = _runtime!.workspace;
+    if (_project == w.selectedProjectId && _revision == w.knowledgeRevision) return;
+    _project = w.selectedProjectId;
+    _revision = w.knowledgeRevision;
+    _dirty = true;
+    if (_visible) _scheduleLoad();
   }
 
   @override
@@ -82,7 +101,9 @@ class _ProductGraphScreenState extends ConsumerState<ProductGraphScreen> {
     listenTo: (r) => [r.workspace, r.tags, r.undo],
     builder: (context, r) {
       final w = r.workspace, l = context.l10n;
-      final nodes = w.graph.nodes.where((n) => !r.undo.hiddenIds.contains(n.id)).toList();
+      final hidden = r.undo.hiddenIds;
+      final nodes = w.graph.nodes.where((n) => !hidden.contains(n.id)).toList();
+      final contents = {for (final note in w.notes) note.id: note.content};
       final ids = nodes.map((n) => n.id).toSet();
       final graph = KnowledgeGraph(
         nodes: nodes,
@@ -139,14 +160,13 @@ class _ProductGraphScreenState extends ConsumerState<ProductGraphScreen> {
             )
           else if (nodes.isNotEmpty) ...[
             if (w.graphLoading) const LinearProgressIndicator(minHeight: 2),
-            ProductNoteGraph(
-              key: ValueKey(w.selectedProjectId),
-              graph: graph,
-              categories: {for (final n in nodes) n.id: r.tags.forNote(n.id)},
-              titles: {
-                for (final n in nodes)
-                  n.id: rdNoteTitle(context, n.title, w.notes.where((v) => v.id == n.id).firstOrNull?.content ?? ''),
-              },
+            RepaintBoundary(
+              child: ProductNoteGraph(
+                key: ValueKey(w.selectedProjectId),
+                graph: graph,
+                categories: {for (final n in nodes) n.id: r.tags.forNote(n.id)},
+                titles: {for (final n in nodes) n.id: rdNoteTitle(context, n.title, contents[n.id] ?? '')},
+              ),
             ),
           ],
           if (graph.edges.length < 3 && nodes.isNotEmpty)

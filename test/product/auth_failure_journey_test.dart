@@ -89,6 +89,8 @@ void main() {
           await tester.ensureVisible(find.byKey(const ValueKey('auth-feedback')));
           await capture(tester, 'repair-${locale.languageCode}-signup-error');
         }
+        await tapConnected(tester, find.byKey(const ValueKey('auth-back')));
+        expect(find.byKey(const ValueKey('auth-feedback')), findsNothing);
         expect(tester.takeException(), isNull);
         await cleanup(tester);
       });

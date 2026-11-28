@@ -1,11 +1,10 @@
-import '../../core/widgets/smart_text.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../../core/theme/redesign_tokens.dart';
 import '../../core/widgets/redesign_widgets.dart';
+import '../../core/widgets/smart_text.dart';
 import '../../l10n/localizations.dart';
 
 class ProductWelcome extends StatelessWidget {

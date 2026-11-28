@@ -16,13 +16,25 @@ import '../features/workspace/product_widgets.dart' show ProductEnvironment;
 class FikraApp extends ConsumerWidget {
   const FikraApp({super.key});
 
+  static final _productLight = buildProductTheme(Brightness.light);
+  static final _productDark = buildProductTheme(Brightness.dark);
+  static final _fikraLight = buildFikraTheme(Brightness.light);
+  static final _fikraDark = buildFikraTheme(Brightness.dark);
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(appModeProvider);
     final product = mode != AppMode.demo;
-    if (!product) ref.watch(startupMaintenanceProvider);
-    // Wait for the saved theme (one quick DB read) so a restart never flashes
-    // the wrong appearance. A read error falls back to the system setting.
+    if (product) {
+      // Start session restore and temp-file cleanup immediately, in parallel
+      // with reading saved appearance and language preferences.
+      ref.watch(productRuntimeProvider);
+      ref.watch(productStartupMaintenanceProvider);
+    } else {
+      ref.watch(startupMaintenanceProvider);
+    }
+    // Wait for the saved theme/language so a restart never flashes the wrong
+    // appearance. A read error falls back to the system setting.
     final savedTheme = ref.watch(appThemeProvider);
     final savedLanguage = ref.watch(appLanguageProvider);
     if ((savedTheme.isLoading && !savedTheme.hasValue) || (savedLanguage.isLoading && !savedLanguage.hasValue)) {
@@ -31,8 +43,8 @@ class FikraApp extends ConsumerWidget {
     return MaterialApp.router(
       onGenerateTitle: (context) => context.l10n.appTitle,
       debugShowCheckedModeBanner: false,
-      theme: product ? buildProductTheme(Brightness.light) : buildFikraTheme(Brightness.light),
-      darkTheme: product ? buildProductTheme(Brightness.dark) : buildFikraTheme(Brightness.dark),
+      theme: product ? _productLight : _fikraLight,
+      darkTheme: product ? _productDark : _fikraDark,
       themeMode: switch (savedTheme.value ?? AppTheme.system) {
         AppTheme.system => ThemeMode.system,
         AppTheme.light => ThemeMode.light,

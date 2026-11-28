@@ -77,21 +77,27 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
   }
 
   Future<void> _tags(ProductRuntime r, KnowledgeNote n) async {
+    final scope = r.workspace.scope;
     final selected = await pickNoteTags(context, r.tags, r.tags.forNote(n.id).map((t) => t.id).toSet());
-    if (selected != null) await r.tags.assign(n.id, selected);
+    if (mounted && widget.id == n.id && scope == r.workspace.scope && selected != null) {
+      await r.tags.assign(n.id, selected);
+    }
   }
 
   Future<void> _apply(ProductRuntime r, KnowledgeNote n) async {
+    final scope = r.workspace.scope;
     final action = await r.undo.queue(n, UndoNoteKind.apply);
-    if (action != null && mounted) showNoteUndo(context, r, action);
+    if (action != null && mounted && scope == r.workspace.scope && widget.id == n.id) {
+      showNoteUndo(context, r, action);
+    }
   }
 
   Future<void> _delete(ProductRuntime r, KnowledgeNote n) async {
-    final l = context.l10n;
+    final l = context.l10n, scope = r.workspace.scope;
     final yes = await rdConfirm(context, title: l.rdDelq, message: l.rdDelb, confirm: l.rdDel, danger: true);
-    if (!yes || !mounted) return;
+    if (!yes || !mounted || widget.id != n.id || scope != r.workspace.scope || r.workspace.coolingDown) return;
     final action = await r.undo.queue(n, UndoNoteKind.delete);
-    if (action != null && mounted) {
+    if (action != null && mounted && widget.id == n.id && scope == r.workspace.scope) {
       showNoteUndo(context, r, action);
       context.go('/notes');
     }
@@ -100,6 +106,7 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
   Future<void> _share(ProductRuntime r, KnowledgeNote n) async {
     if (_sharing) return;
     setState(() => _sharing = true);
+    final scope = r.workspace.scope;
     try {
       final sharing = ref.read(noteSharingProvider);
       final bytes = await noteCardPng(
@@ -109,7 +116,7 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
         timestamp: rdNoteTimestamp(context, n.createdAt),
         tags: r.tags.forNote(n.id).map((t) => t.label).toList(),
       );
-      if (!mounted) return;
+      if (!mounted || widget.id != n.id || scope != r.workspace.scope) return;
       await sharing.share(bytes, filename: 'fikrah-note-${newId()}.png', mime: 'image/png');
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: SmartText(context.l10n.rdShareFailed)));
@@ -119,31 +126,23 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
   }
 
   Future<void> _menu(ProductRuntime r, KnowledgeNote n) async {
-    final l = context.l10n, pending = r.undo.forNote(n.id) != null;
+    final l = context.l10n, w = r.workspace, scope = r.workspace.scope;
+    final pending = r.undo.forNote(n.id) != null;
+    final locked = w.busy || w.coolingDown;
     final action = await rdSheet<_NoteAction>(
       context,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _MenuItem(
-            icon: 'file',
-            label: l.productEditNote,
-            value: _NoteAction.edit,
-            enabled: !pending && !r.workspace.busy,
-          ),
+          _MenuItem(icon: 'file', label: l.productEditNote, value: _NoteAction.edit, enabled: !pending && !locked),
           _MenuItem(
             icon: 're',
             label: l.rdReana,
             value: _NoteAction.reprocess,
-            enabled: !pending && !r.workspace.busy && !n.processing.pending,
+            enabled: !pending && !locked && !n.processing.pending,
           ),
           if (r.workspace.supportsFavorite)
-            _MenuItem(
-              icon: 'pin',
-              label: n.isFavorite ? l.rdUnpin : l.rdPin,
-              value: _NoteAction.pin,
-              enabled: !r.workspace.busy,
-            ),
+            _MenuItem(icon: 'pin', label: n.isFavorite ? l.rdUnpin : l.rdPin, value: _NoteAction.pin, enabled: !locked),
           if (ref.read(noteSharingProvider).available)
             _MenuItem(icon: 'share', label: l.rdShare, value: _NoteAction.share, enabled: !_sharing),
           _MenuItem(
@@ -151,12 +150,13 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
             label: l.rdDel,
             value: _NoteAction.delete,
             danger: true,
-            enabled: !pending && !r.undo.loading && !r.workspace.busy,
+            enabled: !pending && !r.undo.loading && !locked,
           ),
         ],
       ),
     );
-    if (!mounted || action == null || r.workspace.detail?.id != n.id) return;
+    if (!mounted || action == null || widget.id != n.id || scope != w.scope || w.detailFor(n.id) == null) return;
+    if (action != _NoteAction.share && (w.busy || w.coolingDown)) return;
     switch (action) {
       case _NoteAction.edit:
         await rdSheet<void>(
@@ -164,7 +164,7 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
           child: _NoteEditForm(runtime: r, note: n),
         );
       case _NoteAction.reprocess:
-        await r.workspace.retryProcessing();
+        await w.retryProcessing(noteId: n.id);
       case _NoteAction.pin:
         await r.workspace.setFavorite(!n.isFavorite, reviewedNoteId: n.id);
       case _NoteAction.share:
@@ -230,14 +230,14 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
                   l.rdApply,
                   key: const ValueKey('accept-proposal'),
                   loading: r.workspace.busy,
-                  onPressed: r.undo.loading || r.workspace.busy ? null : () => _apply(r, n),
+                  onPressed: r.undo.loading || r.workspace.busy || r.workspace.coolingDown ? null : () => _apply(r, n),
                 ),
               ),
               RdButton(
                 l.rdDismiss,
                 primary: false,
                 full: false,
-                onPressed: r.workspace.busy
+                onPressed: r.workspace.busy || r.workspace.coolingDown
                     ? null
                     : () => r.workspace.refine(
                         RefinementAction.reject,
@@ -256,7 +256,7 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
                 minimumSize: const Size(44, 44),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              onPressed: r.workspace.busy
+              onPressed: r.workspace.busy || r.workspace.coolingDown
                   ? null
                   : () => r.workspace.refine(
                       RefinementAction.regenerate,
@@ -275,8 +275,11 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
   Widget build(BuildContext context) => ProductView(
     listenTo: (r) => [r.workspace, r.tags, r.undo],
     builder: (context, r) {
-      final w = r.workspace, l = context.l10n, n = w.detail;
-      final note = n?.id == widget.id ? n : null;
+      final w = r.workspace, l = context.l10n;
+      final note = w.detailFor(widget.id);
+      final loading = w.isDetailLoading(widget.id), failure = w.detailFailureFor(widget.id);
+      final hidden = r.undo.hiddenIds;
+      final relatedNotes = w.relatedFor(widget.id).where((n) => !hidden.contains(n.noteId)).toList();
       final title = note == null ? '' : rdNoteTitle(context, note.title, note.content);
       final pending = note == null ? null : r.undo.forNote(note.id);
       final optimistic = pending?.kind == UndoNoteKind.apply ? pending!.proposal : null;
@@ -311,11 +314,12 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
           ),
         ),
         children: [
-          if (w.detailLoading) const Center(child: CircularProgressIndicator()),
-          if (w.detailFailure != null) ProductFailureView(w.detailFailure!, onRetry: () => w.openNote(widget.id)),
+          if (loading) const Center(child: CircularProgressIndicator()),
+          if (failure != null) ProductFailureView(failure, onRetry: () => w.openNote(widget.id)),
           NoteUndoFeedback(runtime: r),
-          if (w.proposalConflict) RdText(l.productTheCurrentProposalWasReloadedReviewItBefore, color: context.rd.red),
-          if (note == null && !w.detailLoading && w.detailFailure == null)
+          if (w.hasProposalConflict(widget.id))
+            RdText(l.productTheCurrentProposalWasReloadedReviewItBefore, color: context.rd.red),
+          if (note == null && !loading && failure == null)
             RdText(l.productThisNoteIsUnavailableInTheSelectedProject, color: context.rd.muted),
           if (note != null) ...[
             RdText(title, size: 24, height: 1.4, weight: FontWeight.w600),
@@ -364,13 +368,12 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
               _proposal(context, r, note),
             if (pending?.state == UndoNoteState.committing)
               RdText(l.rdPendingChange, size: 13, color: context.rd.muted),
-            if (w.related.where((n) => !r.undo.hiddenIds.contains(n.noteId)).isNotEmpty) ...[
+            if (relatedNotes.isNotEmpty) ...[
               Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(2, 2, 2, 8),
                 child: RdText(l.rdRel, size: 13, color: context.rd.muted),
               ),
-              for (final related in w.related.where((n) => !r.undo.hiddenIds.contains(n.noteId)))
-                _RelatedCard(runtime: r, note: note, related: related),
+              for (final related in relatedNotes) _RelatedCard(runtime: r, note: note, related: related),
             ],
           ],
         ],
@@ -469,6 +472,14 @@ class _NoteEditForm extends StatefulWidget {
 class _NoteEditFormState extends State<_NoteEditForm> {
   late String _title = widget.note.title ?? '', _content = widget.note.content;
   late final _body = TextEditingController(text: _content);
+  late final int _scope;
+
+  @override
+  void initState() {
+    super.initState();
+    _scope = widget.runtime.workspace.scope;
+  }
+
   @override
   void dispose() {
     _body.dispose();
@@ -479,7 +490,8 @@ class _NoteEditFormState extends State<_NoteEditForm> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.runtime.workspace,
     builder: (context, _) {
-      final l = context.l10n;
+      final l = context.l10n, w = widget.runtime.workspace, id = widget.note.id;
+      final failure = w.detailFailureFor(id);
       final available =
           MediaQuery.sizeOf(context).height -
           MediaQuery.viewInsetsOf(context).bottom -
@@ -504,7 +516,7 @@ class _NoteEditFormState extends State<_NoteEditForm> {
                     key: const ValueKey('edit-title'),
                     value: _title,
                     label: l.rdTph,
-                    enabled: !widget.runtime.workspace.busy,
+                    enabled: !w.busy,
                     onChanged: (v) => setState(() => _title = v),
                   ),
                   const SizedBox(height: 12),
@@ -512,7 +524,7 @@ class _NoteEditFormState extends State<_NoteEditForm> {
                     key: const ValueKey('edit-content'),
                     child: SmartInput(
                       controller: _body,
-                      enabled: !widget.runtime.workspace.busy,
+                      enabled: !w.busy,
                       onChanged: (v) => setState(() => _content = v),
                       minLines: 5,
                       maxLines: null,
@@ -539,8 +551,7 @@ class _NoteEditFormState extends State<_NoteEditForm> {
                       ),
                     ),
                   ),
-                  if (widget.runtime.workspace.detailFailure != null)
-                    ProductFailureView(widget.runtime.workspace.detailFailure!),
+                  if (failure != null) ProductFailureView(failure),
                 ],
               ),
             ),
@@ -548,17 +559,18 @@ class _NoteEditFormState extends State<_NoteEditForm> {
             RdButton(
               l.productSaveEdit,
               key: const ValueKey('save-note-edit'),
-              loading: widget.runtime.workspace.busy,
-              onPressed: _content.trim().isEmpty
+              loading: w.busy,
+              onPressed: _content.trim().isEmpty || w.coolingDown
                   ? null
                   : () async {
-                      if (widget.runtime.workspace.detail?.id != widget.note.id) return;
-                      final ok = await widget.runtime.workspace.edit(
+                      if (w.scope != _scope || w.detailFor(id) == null) return;
+                      final ok = await w.edit(
                         NotePatch(
                           content: _content.trim(),
                           title: _title.trim().isEmpty ? null : _title.trim(),
                           includesTitle: true,
                         ),
+                        noteId: id,
                       );
                       if (ok && context.mounted) Navigator.pop(context);
                     },

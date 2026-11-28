@@ -1,12 +1,4 @@
-import '../../core/text_direction.dart';
-
-import 'package:intl/intl.dart' show DateFormat;
-
-import '../../core/format.dart';
-
 import 'dart:async';
-
-import '../../l10n/localizations.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,17 +6,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/product_runtime.dart';
+import '../../core/format.dart';
+import '../../core/text_direction.dart';
 import '../../core/theme/tokens.dart';
 import '../../core/widgets/fikra_widgets.dart';
 import '../../core/widgets/pearl_canvas.dart';
 import '../../data/product/models.dart';
+import '../../l10n/localizations.dart';
 
 /// Content direction follows its script, independently of the interface locale.
 TextDirection productContentDirection(String text) => contentDirection(text);
 
 String productTimestamp(BuildContext context, DateTime storedTimestamp) {
   final local = storedTimestamp.toLocal(), l10n = context.l10n;
-  return '${DateFormat.EEEE(l10n.localeName).format(local)} · ${Fmt.date(l10n, local)} · ${Fmt.time(l10n, local)}';
+  return '${Fmt.weekday(l10n, local)} · ${Fmt.date(l10n, local)} · ${Fmt.time(l10n, local)}';
 }
 
 String productTitle(BuildContext context, String? title) => title ?? context.l10n.productUntitledProcessing;
@@ -36,17 +31,58 @@ String processingText(BuildContext c, ProcessingState state) => switch (state) {
   ProcessingState.unknown => c.l10n.productSavedStatusUnavailable,
 };
 
-class ProductView extends ConsumerWidget {
+class ProductView extends ConsumerStatefulWidget {
   const ProductView({super.key, required this.builder, this.listenTo});
   final Widget Function(BuildContext context, ProductRuntime runtime) builder;
   final List<Listenable> Function(ProductRuntime runtime)? listenTo;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProductView> createState() => _ProductViewState();
+}
+
+class _ProductViewState extends ConsumerState<ProductView> {
+  Listenable? _merged;
+  ProductRuntime? _runtime;
+  bool _visible = true;
+
+  void _attach(ProductRuntime runtime) {
+    final next = Listenable.merge(widget.listenTo?.call(runtime) ?? [runtime.workspace]);
+    _merged?.removeListener(_onNotify);
+    _runtime = runtime;
+    _merged = next;
+    next.addListener(_onNotify);
+  }
+
+  void _onNotify() {
+    if (!mounted || !_visible) return;
+    setState(() {});
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _visible = TickerMode.valuesOf(context).enabled;
+  }
+
+  @override
+  void didUpdateWidget(covariant ProductView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_runtime != null) _attach(_runtime!);
+  }
+
+  @override
+  void dispose() {
+    _merged?.removeListener(_onNotify);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final runtime = ref.watch(productRuntimeProvider);
-    return ListenableBuilder(
-      listenable: Listenable.merge(listenTo?.call(runtime) ?? [runtime.workspace]),
-      builder: (context, _) => builder(context, runtime),
-    );
+    if (!identical(_runtime, runtime)) {
+      _attach(runtime);
+    }
+    return widget.builder(context, runtime);
   }
 }
 
@@ -96,20 +132,22 @@ class DevelopmentBanner extends StatelessWidget {
 }
 
 class ProductFailureView extends StatelessWidget {
-  const ProductFailureView(this.failure, {super.key, this.onRetry});
+  const ProductFailureView(this.failure, {super.key, this.onRetry, this.onOpenSettings});
   final ProductFailure failure;
   final VoidCallback? onRetry;
+  final VoidCallback? onOpenSettings;
   @override
   Widget build(BuildContext context) {
     final message = switch (failure.kind) {
       FailureKind.validation => switch (failure.field) {
         'microphone' => context.l10n.productMicrophonePermissionIsRequiredEnableItInDevice,
+        'microphone_settings' => context.l10n.micBlockedBody,
         'code' => context.l10n.apiInvalidCode,
         'password' || 'new_password' => context.l10n.apiPasswordHint,
         'email' => context.l10n.apiInvalidEmail,
         _ => context.l10n.productCheckTheInputYourDraftHasBeenKept,
       },
-      FailureKind.unauthorized => context.l10n.productSignInAgainOrCheckYourCredentials,
+      FailureKind.unauthorized || FailureKind.forbidden => context.l10n.productSignInAgainOrCheckYourCredentials,
       FailureKind.unverified => context.l10n.productVerifyYourEmailBeforeSigningIn,
       FailureKind.notFound => context.l10n.productThisItemIsNoLongerAvailableReloadThe,
       FailureKind.conflict => context.l10n.productTheStateChangedReloadAndReviewBeforeActing,
@@ -120,6 +158,8 @@ class ProductFailureView extends StatelessWidget {
       FailureKind.unavailable => context.l10n.productThisServiceIsUnavailableYourInputHasBeen,
       FailureKind.uncertain => context.l10n.productTheResultIsUncertainReconcileBeforeTryingAgain,
     };
+    final showSettings =
+        failure.kind == FailureKind.validation && failure.field == 'microphone_settings' && onOpenSettings != null;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(
@@ -127,6 +167,7 @@ class ProductFailureView extends StatelessWidget {
         children: [
           SmartText(message, style: context.text.body.copyWith(color: context.colors.warning)),
           if (failure.retryAfter != null) _QuotaCountdown(key: ValueKey(failure), duration: failure.retryAfter!),
+          if (showSettings) TextButton(onPressed: onOpenSettings, child: SmartText(context.l10n.openSettings)),
           if (onRetry != null) TextButton(onPressed: onRetry, child: SmartText(context.l10n.productReloadRetry)),
         ],
       ),
@@ -139,6 +180,11 @@ class ProductScaffold extends StatelessWidget {
     super.key,
     required this.title,
     this.children = const [],
+    this.beforeItems = const [],
+    this.afterItems = const [],
+    this.itemCount,
+    this.itemBuilder,
+    this.selectable = false,
     this.back = false,
     this.trailing,
     this.header,
@@ -152,99 +198,141 @@ class ProductScaffold extends StatelessWidget {
   final String title;
   final String? subtitle;
   final List<Widget> children;
+  final List<Widget> beforeItems;
+  final List<Widget> afterItems;
+  final int? itemCount;
+  final IndexedWidgetBuilder? itemBuilder;
+  final bool selectable;
   final bool back;
   final Widget? trailing, header, footer, content, toolbar;
   final ScrollController? controller;
   final List<String> previewDetails;
+
+  Widget _buildBody(BuildContext context, double hPad) {
+    if (content != null) {
+      final padded = Padding(padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 12), child: content);
+      return footer == null ? NavigationInsetPadding(child: padded) : padded;
+    }
+    final scroll = itemBuilder != null
+        ? CustomScrollView(
+            controller: controller,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            slivers: [
+              if (beforeItems.isNotEmpty)
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(hPad, 8, hPad, 0),
+                  sliver: SliverList.list(children: beforeItems),
+                ),
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(hPad, beforeItems.isEmpty ? 8 : 0, hPad, 0),
+                sliver: SliverList.builder(itemCount: itemCount ?? 0, itemBuilder: itemBuilder!),
+              ),
+              if (afterItems.isNotEmpty)
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: hPad),
+                  sliver: SliverList.list(children: afterItems),
+                ),
+              SliverToBoxAdapter(
+                child: footer == null ? const NavigationInsetSpacer(extra: 24) : const SizedBox(height: 24),
+              ),
+            ],
+          )
+        : ListView(
+            controller: controller,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: EdgeInsets.fromLTRB(hPad, 8, hPad, 0),
+            children: [
+              ...children,
+              footer == null ? const NavigationInsetSpacer(extra: 24) : const SizedBox(height: 24),
+            ],
+          );
+    return selectable ? SelectionArea(child: scroll) : scroll;
+  }
+
   @override
-  Widget build(BuildContext context) => PearlCanvas(
-    child: Scaffold(
-      backgroundColor: Colors.transparent,
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 0),
-                  child: Column(
-                    children: [
-                      header ??
-                          Row(
-                            children: [
-                              if (back)
-                                IconButton(
-                                  tooltip: context.l10n.productBack,
-                                  onPressed: () => context.pop(),
-                                  icon: const Icon(Icons.arrow_back),
+  Widget build(BuildContext context) {
+    final inShell = context.getInheritedWidgetOfExactType<NavigationInset>() != null;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final hPad = screenWidth < 360
+        ? 12.0
+        : screenWidth >= 600
+        ? 24.0
+        : 16.0;
+    final maxWidth = screenWidth >= 840 ? 720.0 : 560.0;
+    final body = Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(hPad, 8, hPad, 0),
+              child: Column(
+                children: [
+                  header ??
+                      Row(
+                        children: [
+                          if (back)
+                            IconButton(
+                              tooltip: context.l10n.productBack,
+                              onPressed: () {
+                                if (context.canPop()) {
+                                  context.pop();
+                                } else {
+                                  context.go('/notes');
+                                }
+                              },
+                              icon: const Icon(Icons.arrow_back),
+                            ),
+                          const FikraBrandMark(),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SmartText(
+                                  title,
+                                  style: context.text.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              const FikraBrandMark(),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    SmartText(
-                                      title,
-                                      style: context.text.title,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    if (subtitle != null)
-                                      SmartText(
-                                        subtitle!,
-                                        style: context.text.caption,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              ?trailing,
-                            ],
+                                if (subtitle != null)
+                                  SmartText(
+                                    subtitle!,
+                                    style: context.text.caption,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                              ],
+                            ),
                           ),
-                      DevelopmentBanner(details: previewDetails),
-                      ?toolbar,
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: content != null
-                      ? Padding(
-                          padding: EdgeInsetsDirectional.fromSTEB(
-                            16,
-                            4,
-                            16,
-                            12 + (footer == null ? NavigationInset.of(context) : 0),
-                          ),
-                          child: content,
-                        )
-                      : ListView(
-                          controller: controller,
-                          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                          padding: EdgeInsetsDirectional.fromSTEB(
-                            16,
-                            8,
-                            16,
-                            24 + (footer == null ? NavigationInset.of(context) : 0),
-                          ),
-                          children: children,
-                        ),
-                ),
-                if (footer != null)
-                  Padding(
-                    padding: EdgeInsetsDirectional.fromSTEB(16, 8, 16, 12 + NavigationInset.of(context)),
-                    child: footer,
-                  ),
-              ],
+                          ?trailing,
+                        ],
+                      ),
+                  DevelopmentBanner(details: previewDetails),
+                  ?toolbar,
+                ],
+              ),
             ),
-          ),
+            Expanded(child: _buildBody(context, hPad)),
+            if (footer != null)
+              NavigationInsetPadding(
+                child: Padding(padding: EdgeInsets.fromLTRB(hPad, 8, hPad, 12), child: footer),
+              ),
+          ],
         ),
       ),
-    ),
-  );
+    );
+    if (inShell) {
+      return SafeArea(top: false, child: body);
+    }
+    return PearlCanvas(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(child: body),
+      ),
+    );
+  }
 }
 
 class ProductTextInput extends StatefulWidget {
@@ -307,11 +395,7 @@ class _ProductTextInputState extends State<ProductTextInput> {
     child: SmartInput(
       controller: _controller,
       enabled: widget.enabled,
-      onChanged: (value) {
-        widget.onChanged(value);
-        // Editing state can live outside a notifier (for example note edits).
-        // Rebuild direction from the live controller without moving the caret.
-      },
+      onChanged: widget.onChanged,
       onSubmitted: widget.onSubmitted,
       keyboardType: widget.keyboardType,
       textInputAction:
@@ -351,13 +435,26 @@ class _QuotaCountdownState extends State<_QuotaCountdown> {
   late final DateTime _until = DateTime.now().add(widget.duration);
   Timer? _timer;
   int get _seconds => (_until.difference(DateTime.now()).inMilliseconds / 1000).ceil().clamp(0, 86400);
+
+  void _syncTimer(bool enabled) {
+    if (enabled && _seconds > 0) {
+      _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+        if (_seconds == 0) {
+          _timer?.cancel();
+          _timer = null;
+        }
+        if (mounted) setState(() {});
+      });
+    } else {
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+
   @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (_seconds == 0) _timer?.cancel();
-      if (mounted) setState(() {});
-    });
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncTimer(TickerMode.valuesOf(context).enabled);
   }
 
   @override
