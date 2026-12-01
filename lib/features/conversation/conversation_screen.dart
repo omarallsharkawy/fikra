@@ -255,13 +255,10 @@ class _ProductConversationScreenState extends State<ProductConversationScreen> {
         footer: c.current == null
             ? null
             : NavigationInsetPadding(
-                child: ValueListenableBuilder<int>(
-                  valueListenable: c.draftListenable,
-                  builder: (context, _, _) => _ChatComposer(
-                    key: ValueKey('chat-draft-${current!.conversation.id}'),
-                    controller: c,
-                    maxLines: composerLines,
-                  ),
+                child: _ChatComposer(
+                  key: ValueKey('chat-draft-${current!.conversation.id}'),
+                  controller: c,
+                  maxLines: composerLines,
                 ),
               ),
       );
@@ -322,11 +319,20 @@ class _MessageBubble extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              RdText(
-                message?.content ?? preview!,
-                selectable: !streaming,
-                key: ValueKey(streaming ? 'chat-preview' : 'message-${message!.id}'),
-              ),
+              if (streaming)
+                RdText(
+                  preview!,
+                  selectable: false,
+                  key: const ValueKey('chat-preview'),
+                )
+              else
+                SelectionArea(
+                  child: RdText(
+                    message!.content,
+                    selectable: false,
+                    key: ValueKey('message-${message!.id}'),
+                  ),
+                ),
               if (streaming)
                 Semantics(liveRegion: true, child: RdText(l.rdReplying, size: 13, color: context.rd.muted)),
               if (message?.supported == false)
@@ -476,17 +482,20 @@ class _ChatComposerState extends State<_ChatComposer> {
               ),
             ),
           ),
-          Container(
-            decoration: BoxDecoration(
-              color: c.canSend ? context.rd.lime : context.rd.surface2,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: RdIconButton(
-              'send',
-              key: const ValueKey('send-chat'),
-              label: context.l10n.productSend,
-              color: c.canSend ? context.rd.onLime : context.rd.muted,
-              onPressed: c.canSend ? c.send : null,
+          ValueListenableBuilder<int>(
+            valueListenable: c.draftListenable,
+            builder: (context, _, _) => Container(
+              decoration: BoxDecoration(
+                color: c.canSend ? context.rd.lime : context.rd.surface2,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: RdIconButton(
+                'send',
+                key: const ValueKey('send-chat'),
+                label: context.l10n.productSend,
+                color: c.canSend ? context.rd.onLime : context.rd.muted,
+                onPressed: c.canSend ? c.send : null,
+              ),
             ),
           ),
         ],

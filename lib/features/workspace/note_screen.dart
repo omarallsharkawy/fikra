@@ -6,9 +6,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart' show DateFormat;
 
 import '../../app/product_runtime.dart';
+import '../../core/format.dart';
 import '../../core/theme/redesign_tokens.dart';
 import '../../core/widgets/redesign_widgets.dart';
 import '../../core/widgets/redesign_segments.dart';
@@ -28,7 +28,7 @@ import '../account/redesign_auth_field.dart';
 String rdNoteTimestamp(BuildContext context, DateTime timestamp) {
   final date = timestamp.toLocal(), now = DateTime.now(), l = context.l10n;
   final today = date.year == now.year && date.month == now.month && date.day == now.day;
-  return '${today ? l.rdToday : DateFormat.yMMMd(l.localeName).format(date)} · ${DateFormat.jm(l.localeName).format(date)}';
+  return '${today ? l.rdToday : Fmt.date(l, date)} · ${Fmt.time(l, date)}';
 }
 
 enum _NoteAction { edit, reprocess, pin, share, delete }
@@ -142,7 +142,12 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
             enabled: !pending && !locked && !n.processing.pending,
           ),
           if (r.workspace.supportsFavorite)
-            _MenuItem(icon: 'pin', label: n.isFavorite ? l.rdUnpin : l.rdPin, value: _NoteAction.pin, enabled: !locked),
+            _MenuItem(
+              icon: 'pin',
+              label: n.isFavorite ? l.rdUnpin : l.rdPin,
+              value: _NoteAction.pin,
+              enabled: !pending && !locked,
+            ),
           if (ref.read(noteSharingProvider).available)
             _MenuItem(icon: 'share', label: l.rdShare, value: _NoteAction.share, enabled: !_sharing),
           _MenuItem(
@@ -292,6 +297,7 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
             children: [
               RdIconButton(
                 'back',
+                key: const ValueKey('note-back'),
                 label: l.rdHome,
                 flip: true,
                 onPressed: () => context.canPop() ? context.pop() : context.go('/notes'),

@@ -17,16 +17,15 @@ import 'idea_card.dart';
 import 'product_widgets.dart';
 import 'note_undo_feedback.dart';
 
+final _placeholderTitlePattern = RegExp('placeholder|no substantive', caseSensitive: false);
+
 String rdNoteTitle(BuildContext context, String? title, String content) {
   final value = title?.trim();
-  if (value != null &&
-      value.isNotEmpty &&
-      !RegExp('placeholder|no substantive', caseSensitive: false).hasMatch(value)) {
+  if (value != null && value.isNotEmpty && !_placeholderTitlePattern.hasMatch(value)) {
     return value;
   }
-  return content.trim().split('\n').firstOrNull?.trim().isNotEmpty == true
-      ? content.trim().split('\n').first.trim()
-      : context.l10n.rdUntitled;
+  final firstLine = content.trim().split('\n').firstOrNull?.trim();
+  return firstLine != null && firstLine.isNotEmpty ? firstLine : context.l10n.rdUntitled;
 }
 
 class ProductNotesScreen extends StatefulWidget {

@@ -126,9 +126,19 @@ class _ProductAccountScreenState extends State<ProductAccountScreen> {
             l.uiContinueGoogle,
             key: const ValueKey('google-name-submit'),
             loading: s.busy,
-            onPressed: enabled && ProfileController.validName(_name) ? () => s.completeGoogleName(_name) : null,
+            onPressed: enabled && ProfileController.validName(_name)
+                ? () => _submit(() => s.completeGoogleName(_name))
+                : null,
           ),
-          _AuthLink(l.productCancel, onPressed: enabled ? () => s.show(SessionStage.unauthenticated) : null),
+          _AuthLink(
+            l.productCancel,
+            onPressed: enabled
+                ? () {
+                    r.profile.clearFailure();
+                    s.show(SessionStage.unauthenticated);
+                  }
+                : null,
+          ),
         ] else if (welcome) ...[
           ProductWelcome(
             busy: s.busy,
@@ -136,12 +146,14 @@ class _ProductAccountScreenState extends State<ProductAccountScreen> {
             onSignup: enabled
                 ? () {
                     _screen(register: true);
+                    r.profile.clearFailure();
                     s.show(s.stage);
                   }
                 : null,
             onLogin: enabled
                 ? () {
                     _screen(register: false);
+                    r.profile.clearFailure();
                     s.show(s.stage);
                   }
                 : null,
@@ -230,8 +242,8 @@ class _ProductAccountScreenState extends State<ProductAccountScreen> {
           else if (r.profile.failure != null)
             ProductFailureView(r.profile.failure!)
           else if (!verifying && !recovery)
-            SizedBox(
-              height: 20,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 22),
               child: _register && _email.isNotEmpty && !_validEmail
                   ? RdText(l.rdEmerr, size: 13, color: context.rd.red)
                   : null,
@@ -284,7 +296,7 @@ class _ProductAccountScreenState extends State<ProductAccountScreen> {
             RdButton(
               _register ? l.rdMk : l.rdLi,
               key: const ValueKey('account-submit'),
-              loading: s.busy,
+              loading: s.busy && !s.googleActive,
               onPressed: enabled && _validEmail && validPassword && (!_register || ProfileController.validName(_name))
                   ? authenticate
                   : null,
@@ -305,6 +317,7 @@ class _ProductAccountScreenState extends State<ProductAccountScreen> {
               onPressed: enabled
                   ? () {
                       _screen(register: !_register);
+                      r.profile.clearFailure();
                       s.show(s.stage);
                     }
                   : null,
@@ -313,12 +326,13 @@ class _ProductAccountScreenState extends State<ProductAccountScreen> {
         ],
       ];
       return ProductAuthLayout(
-        key: ValueKey((welcome, verifying, recovery, reset, _register)),
+        key: ValueKey((welcome, verifying, recovery, reset, _register, s.needsGoogleName)),
         title: title,
         subtitle: welcome ? null : subtitle,
         welcome: welcome,
         onBack: enabled
             ? () {
+                r.profile.clearFailure();
                 if (s.needsGoogleName) {
                   s.show(SessionStage.unauthenticated);
                   return;

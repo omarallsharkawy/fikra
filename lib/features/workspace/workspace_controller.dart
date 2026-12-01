@@ -27,6 +27,8 @@ class WorkspaceController extends ChangeNotifier {
     this.pollInterval = const Duration(seconds: 2),
     this.maxPolls = 12,
     this.onUnauthorized,
+    this.onNoteSavedWithTags,
+    this.onNoteDeleted,
     LocalUiStore? localUi,
   }) : localUi = localUi ?? MemoryLocalUiStore();
   final LocalUiStore localUi;
@@ -35,6 +37,8 @@ class WorkspaceController extends ChangeNotifier {
   final Duration pollInterval;
   final int maxPolls;
   final VoidCallback? onUnauthorized;
+  final void Function(String account, String noteId, List<String> tagIds)? onNoteSavedWithTags;
+  final void Function(String noteId)? onNoteDeleted;
   String? accountId, selectedProjectId;
   List<KnowledgeProject> projects = const [];
   List<KnowledgeNote> notes = const [];
@@ -433,6 +437,9 @@ class WorkspaceController extends ChangeNotifier {
         }
         rethrow;
       }
+      if (selectedTags.isNotEmpty) {
+        onNoteSavedWithTags?.call(account, saved.id, selectedTags);
+      }
       if (_disposed || accountTicket != _accountEpoch || !identical(pendingAttempt, attempt)) return null;
       pendingAttempt = null;
       attemptFailure = null;
@@ -607,6 +614,7 @@ class WorkspaceController extends ChangeNotifier {
           try {
             final fresh = await repository.readNote(account, note.id);
             if (_valid(ticket)) {
+              _details[fresh.id] = fresh;
               _upsert(fresh);
 
               _proposalConflicts.add(fresh.id);
@@ -714,6 +722,7 @@ class WorkspaceController extends ChangeNotifier {
       await repository.deleteNote(account, note.id);
       if (!_valid(ticket)) return false;
       _removeNote(note.id);
+      onNoteDeleted?.call(note.id);
       _invalidateKnowledge();
       return true;
     } catch (error) {

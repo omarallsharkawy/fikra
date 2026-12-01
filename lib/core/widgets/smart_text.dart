@@ -62,11 +62,12 @@ class SmartText extends StatelessWidget {
         };
     final align = textAlign ?? (content == ReadOnlyContent.identifier && ui != dir ? TextAlign.end : TextAlign.start);
     final value = isolateMixedText(raw, dir);
-    final resolved = (style ?? DefaultTextStyle.of(context).style).copyWith(
+    final baseStyle = style ?? DefaultTextStyle.of(context).style;
+    final resolved = baseStyle.copyWith(
       fontFamily: 'Inter',
       fontFamilyFallback: const ['IBMPlexSansArabic', 'Noto Color Emoji'],
-      height: 1.6,
-      letterSpacing: 0,
+      height: style?.height ?? 1.6,
+      letterSpacing: style?.letterSpacing ?? 0,
     );
     if (span != null) {
       TextSpan isolate(TextSpan node) {

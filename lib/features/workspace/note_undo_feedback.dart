@@ -14,17 +14,18 @@ import 'product_widgets.dart';
 void showNoteUndo(BuildContext context, ProductRuntime runtime, UndoNoteAction action) {
   final messenger = ScaffoldMessenger.of(context), l = context.l10n;
   final remaining = action.deadline.difference(runtime.undo.clock());
+  final snackMargin = EdgeInsetsDirectional.fromSTEB(
+    16,
+    0,
+    16,
+    math.max(84, ProductNavigation.barHeight(context) + 54 + MediaQuery.paddingOf(context).bottom),
+  );
   messenger.hideCurrentSnackBar();
   messenger.showSnackBar(
     SnackBar(
       content: SmartText(action.kind == UndoNoteKind.delete ? l.rdDeleted : l.rdApplied),
       duration: remaining.isNegative ? const Duration(seconds: 2) : remaining,
-      margin: EdgeInsetsDirectional.fromSTEB(
-        16,
-        0,
-        16,
-        math.max(84, ProductNavigation.barHeight(context) + 54 + MediaQuery.paddingOf(context).bottom),
-      ),
+      margin: snackMargin,
       action: remaining.isNegative
           ? null
           : SnackBarAction(
@@ -33,7 +34,10 @@ void showNoteUndo(BuildContext context, ProductRuntime runtime, UndoNoteAction a
                 final ok = await runtime.undo.undo(action.id);
                 if (!ok && messenger.mounted) {
                   messenger.showSnackBar(
-                    SnackBar(content: SmartText(runtime.undo.failure == null ? l.rdUndoExpired : l.rdUndoFailed)),
+                    SnackBar(
+                      margin: snackMargin,
+                      content: SmartText(runtime.undo.failure == null ? l.rdUndoExpired : l.rdUndoFailed),
+                    ),
                   );
                 }
               },

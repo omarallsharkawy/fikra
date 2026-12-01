@@ -66,6 +66,13 @@ class UndoNoteAction {
     proposal: value['proposal'] as String?,
     state: UndoNoteState.values.byName(value['state'] as String),
   );
+  static UndoNoteAction? tryParse(Map value) {
+    try {
+      return parse(value);
+    } catch (_) {
+      return null;
+    }
+  }
 }
 
 /// Undo cancels a durable deferred operation; it never recreates deleted IDs or
@@ -131,7 +138,20 @@ class NoteUndoController extends ChangeNotifier {
       final record = await store.read('account:$id');
       if (!_valid(ticket)) return;
       final raw = record['pending_note_actions'];
-      actions = raw is List ? List.unmodifiable(raw.whereType<Map>().map(UndoNoteAction.parse)) : const [];
+      final now = clock();
+      const staleBootGrace = Duration(minutes: 5);
+      actions = raw is List
+          ? List.unmodifiable(
+              raw.whereType<Map>().map(UndoNoteAction.tryParse).whereType<UndoNoteAction>().map((a) {
+                // Guard against silently firing a surprise delete/apply hours later
+                // (e.g., after a failed undo write + app restart).
+                if (a.state == UndoNoteState.queued && now.difference(a.deadline) > staleBootGrace) {
+                  return a.withState(UndoNoteState.failed);
+                }
+                return a;
+              }),
+            )
+          : const [];
       if (actions.any((a) => a.state == UndoNoteState.failed)) failure = const ProductFailure(FailureKind.uncertain);
     } catch (_) {
       if (_valid(ticket)) failure = const ProductFailure(FailureKind.unavailable);
@@ -283,6 +303,17 @@ class NoteUndoController extends ChangeNotifier {
       if (action.state != UndoNoteState.failed &&
           !_blocked.contains(action.id) &&
           (action.state == UndoNoteState.committing || !clock().isBefore(action.deadline))) {
+        await _commit(action);
+      }
+    }
+    _schedule();
+  }
+
+  /// Commits any pending queued/committing actions immediately (e.g. before
+  /// explicit sign-out so deletions are not stranded until a later login).
+  Future<void> flushNow() async {
+    for (final action in List.of(actions)) {
+      if (action.state != UndoNoteState.failed && !_blocked.contains(action.id)) {
         await _commit(action);
       }
     }

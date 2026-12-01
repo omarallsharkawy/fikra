@@ -11,3 +11,4 @@ build/
 key.properties
 .flutter-plugins-dependencies
 *.iml
+test/**/failures/

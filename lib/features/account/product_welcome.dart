@@ -60,24 +60,38 @@ class _WelcomeSteps extends StatefulWidget {
 
 class _WelcomeStepsState extends State<_WelcomeSteps> {
   Timer? _timer;
-  int _tick = 0, _active = 0;
-  bool? _reduce;
+  int _step = 0, _active = 0;
+  bool? _animate;
+
+  void _scheduleNext() {
+    _timer?.cancel();
+    if (_animate != true || !mounted) return;
+    // Highlight each card for 900ms, then a 100ms pause before the next card.
+    final showing = _active >= 0;
+    _timer = Timer(Duration(milliseconds: showing ? 900 : 100), () {
+      if (!mounted || _animate != true) return;
+      setState(() {
+        if (showing) {
+          _active = -1;
+        } else {
+          _step = (_step + 1) % 3;
+          _active = _step;
+        }
+      });
+      _scheduleNext();
+    });
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    if (_reduce == reduce) return;
-    _reduce = reduce;
+    final animate = !MediaQuery.disableAnimationsOf(context) && TickerMode.valuesOf(context).enabled;
+    if (_animate == animate) return;
+    _animate = animate;
     _timer?.cancel();
-    _active = reduce ? -1 : 0;
-    _tick = 0;
-    if (!reduce) {
-      _timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
-        _tick = (_tick + 1) % 30;
-        final active = _tick % 10 >= 9 ? -1 : _tick ~/ 10;
-        if (active != _active && mounted) setState(() => _active = active);
-      });
-    }
+    _step = 0;
+    _active = animate ? 0 : -1;
+    if (animate) _scheduleNext();
   }
 
   @override
@@ -89,13 +103,15 @@ class _WelcomeStepsState extends State<_WelcomeSteps> {
   @override
   Widget build(BuildContext context) {
     final labels = [context.l10n.rdWr, context.l10n.rdLk, context.l10n.rdAs];
-    return Row(
-      spacing: 8,
-      children: [
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
         for (var i = 0; i < 3; i++)
           Expanded(
             child: AnimatedContainer(
-              duration: _reduce == true ? Duration.zero : const Duration(milliseconds: 120),
+              duration: _animate != true ? Duration.zero : const Duration(milliseconds: 120),
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
               decoration: BoxDecoration(
                 color: _active == i ? context.rd.lime : context.rd.surface,
@@ -103,6 +119,7 @@ class _WelcomeStepsState extends State<_WelcomeSteps> {
                 border: Border.all(color: context.rd.line),
               ),
               child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   RdIcon(['file', 'map', 'ask'][i], color: _active == i ? context.rd.onLime : context.rd.text),
                   const SizedBox(height: 11.87),
@@ -117,6 +134,7 @@ class _WelcomeStepsState extends State<_WelcomeSteps> {
             ),
           ),
       ],
+      ),
     );
   }
 }

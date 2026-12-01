@@ -82,7 +82,10 @@ class LocalTagsController extends ChangeNotifier {
         r['tags'] = [
           for (final t in nextTags) {'id': t.id, 'label': t.label, 'color': t.color},
         ];
-        r['note_tags'] = {for (final e in nextAssignments.entries) e.key: e.value.toList()};
+        r['note_tags'] = {
+          for (final e in nextAssignments.entries)
+            if (e.value.isNotEmpty) e.key: e.value.toList(),
+        };
       });
       if (!_valid(ticket)) return false;
       tags = List.unmodifiable(nextTags);
@@ -120,8 +123,47 @@ class LocalTagsController extends ChangeNotifier {
     );
   }
 
-  Future<bool> assign(String noteId, Set<String> values) =>
-      _write(tags, {...assignments, noteId: values.intersection(tags.map((t) => t.id).toSet())});
+  Future<bool> assign(String noteId, Set<String> values) {
+    final valid = values.intersection(tags.map((t) => t.id).toSet());
+    final next = {...assignments};
+    if (valid.isEmpty) {
+      next.remove(noteId);
+    } else {
+      next[noteId] = valid;
+    }
+    return _write(tags, next);
+  }
+
+  /// Reflects tag assignments already persisted atomically during note save
+  /// without re-binding (avoiding tag flicker and split-brain overwrites).
+  void recordSavedAssignment(String account, String noteId, Iterable<String> values) {
+    if (_disposed || accountId != account) return;
+    final clean = values.toSet();
+    if (clean.isEmpty) return;
+    assignments = {...assignments, noteId: clean};
+    _emit();
+  }
+
+  /// Removes tag assignments for a deleted note from memory and storage.
+  Future<void> pruneNote(String noteId) async {
+    final id = accountId, ticket = _epoch;
+    if (id == null || !assignments.containsKey(noteId)) return;
+    final next = {...assignments}..remove(noteId);
+    assignments = next;
+    _emit();
+    try {
+      await store.update('account:$id', (r) {
+        final raw = r['note_tags'];
+        if (raw is Map) {
+          final updated = Map<String, Object?>.from(raw)..remove(noteId);
+          r['note_tags'] = updated;
+        }
+      });
+    } catch (_) {
+      if (!_valid(ticket)) return;
+    }
+  }
+
   @override
   void dispose() {
     _disposed = true;

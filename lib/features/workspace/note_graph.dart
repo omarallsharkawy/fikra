@@ -31,24 +31,80 @@ class ProductNoteGraph extends StatefulWidget {
   State<ProductNoteGraph> createState() => _ProductNoteGraphState();
 }
 
+/// Isolates per-node drag and viewport pan/zoom updates from widget-tree rebuilds.
+class _GraphMotion extends ChangeNotifier {
+  final Map<String, ValueNotifier<Offset>> nodes = {};
+  final ValueNotifier<int> viewportTick = ValueNotifier<int>(0);
+  double scale = 1;
+  Offset translation = Offset.zero;
+
+  Offset screen(Offset p) => p * scale + translation;
+  Offset world(Offset p) => (p - translation) / scale;
+  Offset? worldOf(String id) => nodes[id]?.value;
+
+  void syncPositions(Map<String, Offset> next) {
+    final removed = nodes.keys.where((k) => !next.containsKey(k)).toList();
+    for (final k in removed) {
+      nodes.remove(k)?.dispose();
+    }
+    for (final entry in next.entries) {
+      final existing = nodes[entry.key];
+      if (existing != null) {
+        existing.value = entry.value;
+      } else {
+        nodes[entry.key] = ValueNotifier<Offset>(entry.value);
+      }
+    }
+    notifyListeners();
+  }
+
+  void moveNode(String id, Offset worldPosition) {
+    final notifier = nodes[id];
+    if (notifier == null || notifier.value == worldPosition) return;
+    notifier.value = worldPosition;
+    notifyListeners();
+  }
+
+  void setViewport(double nextScale, Offset nextTranslation) {
+    if (scale == nextScale && translation == nextTranslation) return;
+    scale = nextScale;
+    translation = nextTranslation;
+    viewportTick.value++;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    for (final notifier in nodes.values) {
+      notifier.dispose();
+    }
+    nodes.clear();
+    viewportTick.dispose();
+    super.dispose();
+  }
+}
+
 class _ProductNoteGraphState extends State<ProductNoteGraph> {
+  final _motion = _GraphMotion();
   Map<String, Offset> _positions = {};
+  Map<String, int> _degree = {};
   Set<String> _fixed = {};
   Size _viewport = Size.zero;
   String? _selected, _dragging;
   String _fingerprint = '';
   int _ticket = 0;
   bool _layingOut = true, _layoutFailed = false;
-  double _scale = 1, _startScale = 1;
+  double _startScale = 1;
   double _gestureBase = 1;
   int _gesturePointers = 1;
   Offset? _pointerOrigin;
   String? _pressedNode;
   final _pointerPositions = <int, Offset>{};
   Offset _dragOffset = Offset.zero;
-  Offset _translation = Offset.zero, _anchor = Offset.zero;
+  Offset _anchor = Offset.zero;
   String _title(KnowledgeGraphNode n) => widget.titles[n.id] ?? n.title ?? context.l10n.rdUntitled;
-  Map<String, int> get _degree {
+
+  Map<String, int> _computeDegree() {
     final d = {for (final n in widget.graph.nodes) n.id: 0};
     for (final e in widget.graph.edges) {
       if (d.containsKey(e.source) && d.containsKey(e.target)) {
@@ -62,13 +118,21 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
   @override
   void initState() {
     super.initState();
+    _degree = _computeDegree();
     _layout();
   }
 
   @override
   void didUpdateWidget(ProductNoteGraph old) {
     super.didUpdateWidget(old);
+    if (!identical(old.graph, widget.graph)) _degree = _computeDegree();
     _layout();
+  }
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
   }
 
   void _layout({bool dragged = false}) {
@@ -81,8 +145,9 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
     _fixed = _fixed.intersection(ids.toSet());
     final input = ForceLayoutInput(ids, edges, previous: _positions, fixed: _fixed), ticket = ++_ticket;
     _layoutFailed = false;
-    if (ids.length <= 80) {
+    if (ids.length <= 25) {
       _positions = forceGraphLayout(input);
+      _motion.syncPositions(_positions);
       _layingOut = false;
       if (!dragged) _fit();
     } else {
@@ -93,6 +158,7 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
               if (!mounted || ticket != _ticket) return;
               setState(() {
                 _positions = result;
+                _motion.syncPositions(_positions);
                 _layingOut = false;
                 if (!dragged) {
                   _fit();
@@ -114,9 +180,8 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
 
   void _fit() {
     if (_viewport.isEmpty || _positions.isEmpty) return;
-    final degree = _degree;
     Rect extent(MapEntry<String, Offset> entry) {
-      final p = entry.value, radius = (9 + (degree[entry.key] ?? 0) * 6).clamp(9, 45);
+      final p = entry.value, radius = (9 + (_degree[entry.key] ?? 0) * 6).clamp(9, 45);
       return Rect.fromLTRB(p.dx - 65, p.dy - radius - 8, p.dx + 65, p.dy + radius + 28);
     }
 
@@ -124,26 +189,29 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
     for (final p in _positions.entries.skip(1)) {
       bounds = bounds.expandToInclude(extent(p));
     }
-    _scale = math.min(_viewport.width / bounds.width, _viewport.height / bounds.height).clamp(.2, 1.15);
-    _translation = _viewport.center(Offset.zero) - bounds.center * _scale;
+    final nextScale = math.min(_viewport.width / bounds.width, _viewport.height / bounds.height).clamp(.2, 1.15);
+    final nextTranslation = _viewport.center(Offset.zero) - bounds.center * nextScale;
+    _motion.setViewport(nextScale, nextTranslation);
   }
 
-  Offset _screen(Offset p) => p * _scale + _translation;
-  Offset _world(Offset p) => (p - _translation) / _scale;
-  void _zoom(double factor) => setState(() {
-    final world = _world(_viewport.center(Offset.zero));
-    _scale = (_scale * factor).clamp(.2, 3);
-    _translation = _viewport.center(Offset.zero) - world * _scale;
-  });
+  void _zoom(double factor) {
+    final world = _motion.world(_viewport.center(Offset.zero));
+    final nextScale = (_motion.scale * factor).clamp(.2, 3.0);
+    final nextTranslation = _viewport.center(Offset.zero) - world * nextScale;
+    _motion.setViewport(nextScale, nextTranslation);
+  }
+
   String? _hit(Offset point) {
     final candidates = _positions.entries.toList()
       ..sort(
-        (a, b) => (_screen(a.value) - point).distanceSquared.compareTo((_screen(b.value) - point).distanceSquared),
+        (a, b) => (_motion.screen(a.value) - point).distanceSquared.compareTo(
+          (_motion.screen(b.value) - point).distanceSquared,
+        ),
       );
     final first = candidates.firstOrNull;
     if (first == null) return null;
-    final radius = math.max(22.0, (9 + (_degree[first.key] ?? 0) * 6).clamp(9, 45) * _scale);
-    return (_screen(first.value) - point).distance <= radius ? first.key : null;
+    final radius = math.max(22.0, (9 + (_degree[first.key] ?? 0) * 6).clamp(9, 45) * _motion.scale);
+    return (_motion.screen(first.value) - point).distance <= radius ? first.key : null;
   }
 
   Future<void> _controls() async => rdSheet<void>(
@@ -157,7 +225,7 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
         RdButton(
           context.l10n.uiFitIdeas,
           onPressed: () {
-            setState(_fit);
+            _fit();
             Navigator.of(context, rootNavigator: true).pop();
           },
         ),
@@ -172,7 +240,6 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
         .where((e) => e.source == _selected || e.target == _selected)
         .expand((e) => [e.source, e.target])
         .toSet();
-    final degree = _degree;
     final tags = <String, LocalTag>{
       for (final values in widget.categories.values)
         for (final tag in values) tag.id: tag,
@@ -200,7 +267,7 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
                         customSemanticsActions: {
                           CustomSemanticsAction(label: context.l10n.productZoomIn): () => _zoom(1.2),
                           CustomSemanticsAction(label: context.l10n.uiZoomOut): () => _zoom(1 / 1.2),
-                          CustomSemanticsAction(label: context.l10n.uiFitIdeas): () => setState(_fit),
+                          CustomSemanticsAction(label: context.l10n.uiFitIdeas): _fit,
                         },
                         child: Listener(
                           onPointerDown: (event) {
@@ -219,69 +286,76 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
                             dragStartBehavior: DragStartBehavior.down,
                             onLongPress: _controls,
                             onScaleStart: (d) {
-                              _startScale = _scale;
+                              _startScale = _motion.scale;
                               _gestureBase = 1;
                               _gesturePointers = d.pointerCount;
-                              _anchor = _world(_pointerOrigin ?? d.localFocalPoint);
+                              _anchor = _motion.world(_pointerOrigin ?? d.localFocalPoint);
                               _dragging = d.pointerCount == 1 ? _pressedNode : null;
                               _dragOffset = _dragging == null ? Offset.zero : _positions[_dragging!]! - _anchor;
                             },
-                            onScaleUpdate: (d) => setState(() {
+                            onScaleUpdate: (d) {
                               if (_gesturePointers != d.pointerCount) {
                                 _gesturePointers = d.pointerCount;
                                 _gestureBase = d.scale;
-                                _startScale = _scale;
-                                _anchor = _world(d.localFocalPoint);
+                                _startScale = _motion.scale;
+                                _anchor = _motion.world(d.localFocalPoint);
                                 _dragging = null;
                               }
                               if (_dragging != null && d.pointerCount == 1) {
-                                _positions[_dragging!] = _world(d.localFocalPoint) + _dragOffset;
+                                final next = _motion.world(d.localFocalPoint) + _dragOffset;
+                                _positions[_dragging!] = next;
+                                _motion.moveNode(_dragging!, next);
                               } else {
                                 _dragging = null;
-                                _scale = (_startScale * d.scale / _gestureBase).clamp(.2, 3);
-                                _translation = d.localFocalPoint - _anchor * _scale;
+                                final nextScale = (_startScale * d.scale / _gestureBase).clamp(.2, 3.0);
+                                final nextTranslation = d.localFocalPoint - _anchor * nextScale;
+                                _motion.setViewport(nextScale, nextTranslation);
                               }
-                            }),
+                            },
                             onScaleEnd: (_) {
                               if (_dragging != null) {
                                 _fixed.add(_dragging!);
-                                setState(() => _layout(dragged: true));
                                 _dragging = null;
+                                _layout(dragged: true);
                               }
                             },
                             child: ClipRect(
-                              child: Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  Positioned.fill(
-                                    child: CustomPaint(
-                                      painter: _EdgesPainter(
-                                        widget.graph.edges,
-                                        {for (final e in _positions.entries) e.key: _screen(e.value)},
-                                        context.rd.line,
-                                        _selected,
+                              child: RepaintBoundary(
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    Positioned.fill(
+                                      child: RepaintBoundary(
+                                        child: CustomPaint(
+                                          painter: _EdgesPainter(
+                                            widget.graph.edges,
+                                            _motion,
+                                            context.rd.line,
+                                            _selected,
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  if (_layingOut) const Center(child: CircularProgressIndicator()),
-                                  if (_layoutFailed)
-                                    Center(
-                                      child: RdButton(
-                                        context.l10n.retry,
-                                        onPressed: () => setState(() {
-                                          _fingerprint = '';
-                                          _layout();
-                                        }),
+                                    if (_layingOut) const Center(child: CircularProgressIndicator()),
+                                    if (_layoutFailed)
+                                      Center(
+                                        child: RdButton(
+                                          context.l10n.retry,
+                                          onPressed: () => setState(() {
+                                            _fingerprint = '';
+                                            _layout();
+                                          }),
+                                        ),
                                       ),
-                                    ),
-                                  for (final note in widget.graph.nodes)
-                                    if (_positions[note.id] != null)
-                                      _node(
-                                        note,
-                                        degree[note.id] ?? 0,
-                                        _selected != null && note.id != _selected && !neighbors.contains(note.id),
-                                      ),
-                                ],
+                                    for (final note in widget.graph.nodes)
+                                      if (_motion.nodes[note.id] != null)
+                                        _node(
+                                          note,
+                                          _degree[note.id] ?? 0,
+                                          _selected != null && note.id != _selected && !neighbors.contains(note.id),
+                                        ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -330,64 +404,91 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
   }
 
   Widget _node(KnowledgeGraphNode note, int degree, bool dimmed) {
-    final point = _screen(_positions[note.id]!), radius = (9 + degree * 6).clamp(9, 45) * _scale;
-    final target = math.max(44.0, radius * 2), title = _title(note), chars = _title(note).characters;
+    final notifier = _motion.nodes[note.id]!;
+    final title = _title(note), chars = title.characters;
     final label = chars.length > 16 ? '${chars.take(15)}…' : title;
+    final isSelected = _selected == note.id;
+    final alpha = dimmed
+        ? .25
+        : degree == 0
+        ? .6
+        : 1.0;
+    final baseColor = graphTagColor(context, widget.categories[note.id]?.firstOrNull?.color);
+    final circleColor = baseColor.withValues(alpha: alpha);
+    final textColor = context.rd.text.withValues(alpha: alpha);
+    final borderColor = context.rd.lime.withValues(alpha: alpha);
     return Positioned(
-      left: point.dx - target / 2,
-      top: point.dy - target / 2,
-      width: target,
-      height: target,
-      child: Semantics(
-        label: title,
-        button: true,
-        selected: _selected == note.id,
-        onTap: () => setState(() => _selected = _selected == note.id ? null : note.id),
-        excludeSemantics: true,
-        child: GestureDetector(
-          key: ValueKey('graph-node-${note.id}'),
-          behavior: HitTestBehavior.opaque,
-          onTap: () => setState(() => _selected = _selected == note.id ? null : note.id),
-          onPanUpdate: (event) => setState(() {
-            _positions[note.id] = _positions[note.id]! + event.delta / _scale;
-          }),
-          onPanEnd: (_) {
-            _fixed.add(note.id);
-            setState(() => _layout(dragged: true));
-          },
-          child: AnimatedOpacity(
-            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
-            opacity: dimmed
-                ? .25
-                : degree == 0
-                ? .6
-                : 1,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Center(
-                  child: Container(
-                    width: radius * 2,
-                    height: radius * 2,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: graphTagColor(context, widget.categories[note.id]?.firstOrNull?.color),
-                      border: _selected == note.id ? Border.all(color: context.rd.lime, width: 3) : null,
+      left: 0,
+      top: 0,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([notifier, _motion.viewportTick]),
+        builder: (context, _) {
+          final scale = _motion.scale;
+          final point = _motion.screen(notifier.value);
+          final radius = (9 + degree * 6).clamp(9, 45) * scale;
+          final target = math.max(44.0, radius * 2);
+          return Transform.translate(
+            offset: Offset(point.dx - target / 2, point.dy - target / 2),
+            child: RepaintBoundary(
+              child: SizedBox(
+                width: target,
+                height: target,
+                child: Semantics(
+                  label: title,
+                  button: true,
+                  selected: isSelected,
+                  onTap: () => setState(() => _selected = _selected == note.id ? null : note.id),
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    key: ValueKey('graph-node-${note.id}'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _selected = _selected == note.id ? null : note.id),
+                    onPanUpdate: (event) {
+                      final next = _positions[note.id]! + event.delta / _motion.scale;
+                      _positions[note.id] = next;
+                      _motion.moveNode(note.id, next);
+                    },
+                    onPanEnd: (_) {
+                      _fixed.add(note.id);
+                      _layout(dragged: true);
+                    },
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: radius * 2,
+                            height: radius * 2,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: circleColor,
+                              border: isSelected ? Border.all(color: borderColor, width: 3) : null,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: target / 2 + radius + 3 * scale,
+                          left: target / 2 - 65 * scale,
+                          width: 130 * scale,
+                          child: IgnorePointer(
+                            child: RdText(
+                              label,
+                              size: 11 * scale,
+                              height: 1.6,
+                              lines: 1,
+                              color: textColor,
+                              align: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-                Positioned(
-                  top: target / 2 + radius + 3 * _scale,
-                  left: target / 2 - 65 * _scale,
-                  width: 130 * _scale,
-                  child: IgnorePointer(
-                    child: RdText(label, size: 11 * _scale, height: 1.6, lines: 1, align: TextAlign.center),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -421,27 +522,28 @@ class _Legend extends StatelessWidget {
 }
 
 class _EdgesPainter extends CustomPainter {
-  _EdgesPainter(this.edges, this.positions, this.color, this.selected);
+  _EdgesPainter(this.edges, this.motion, this.color, this.selected) : super(repaint: motion);
   final List<GraphRelationship> edges;
-  final Map<String, Offset> positions;
+  final _GraphMotion motion;
   final Color color;
   final String? selected;
   @override
   void paint(Canvas canvas, Size size) {
+    final normalPaint = Paint()
+      ..strokeWidth = 1.5
+      ..color = color;
+    final dimmedPaint = Paint()
+      ..strokeWidth = 1.5
+      ..color = color.withValues(alpha: .2);
     for (final e in edges) {
-      final a = positions[e.source], b = positions[e.target];
-      if (a == null || b == null) continue;
-      canvas.drawLine(
-        a,
-        b,
-        Paint()
-          ..strokeWidth = 1.5
-          ..color = color.withValues(alpha: selected != null && e.source != selected && e.target != selected ? .2 : 1),
-      );
+      final aWorld = motion.worldOf(e.source), bWorld = motion.worldOf(e.target);
+      if (aWorld == null || bWorld == null) continue;
+      final isDimmed = selected != null && e.source != selected && e.target != selected;
+      canvas.drawLine(motion.screen(aWorld), motion.screen(bWorld), isDimmed ? dimmedPaint : normalPaint);
     }
   }
 
   @override
   bool shouldRepaint(_EdgesPainter old) =>
-      old.positions != positions || old.edges != edges || old.color != color || old.selected != selected;
+      old.motion != motion || old.edges != edges || old.color != color || old.selected != selected;
 }

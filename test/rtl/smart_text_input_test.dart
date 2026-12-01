@@ -140,7 +140,9 @@ void main() {
         '',
         'مُحَمَّدٌ والفِكْرَةُ العَرَبِيَّةُ',
         'Deep Learning idea',
-        'ال Deep Learning يعني إيه؟ 🌟 (12 kg) https://example.com',
+        // Avoid unbundled system emoji in cross-machine pixel goldens;
+        // emoji bidi handling is verified in the unit tests above.
+        'ال Deep Learning يعني إيه؟ (12 kg) https://example.com',
       ]) {
         testWidgets('shared RTL snapshot $uiDir $dark $value', (tester) async {
           tester.view.physicalSize = const Size(398, 800);

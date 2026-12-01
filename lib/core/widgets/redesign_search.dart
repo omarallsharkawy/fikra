@@ -57,10 +57,7 @@ class _RdSearchState extends State<RdSearch> {
             style: RdTokens.style(context),
             textInputAction: TextInputAction.search,
             textAlignVertical: TextAlignVertical.center,
-            onChanged: (v) {
-              widget.onChanged(v);
-              setState(() {});
-            },
+            onChanged: widget.onChanged,
             onSubmitted: widget.onSubmitted,
             decoration: InputDecoration(
               hintText: widget.label,

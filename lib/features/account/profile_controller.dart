@@ -14,8 +14,19 @@ class ProfileController extends ChangeNotifier {
   int _epoch = 0;
   bool _disposed = false;
   static bool validName(String value) => value.trim().isNotEmpty && value.trim().characters.length <= 40;
+  static String? sanitizeServerName(String? value) {
+    if (value == null) return null;
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    return trimmed.characters.length <= 120 ? trimmed : trimmed.characters.take(120).toString().trim();
+  }
   String get initial => name == null || name!.isEmpty ? 'F' : name!.characters.first.toUpperCase();
   bool get needsNamePrompt => !loading && !promptSeen && name == null && accountId != null;
+  void clearFailure() {
+    if (failure == null) return;
+    failure = null;
+    _emit();
+  }
   void _emit() {
     if (!_disposed) notifyListeners();
   }
@@ -37,12 +48,12 @@ class ProfileController extends ChangeNotifier {
       final pending = await store.read('registration:${email.trim().toLowerCase()}');
       if (!_valid(ticket)) return;
       final saved = record['display_name'], staged = pending['display_name'];
-      var resolved = saved is String && validName(saved) ? saved.trim() : null;
-      resolved ??= serverName != null && validName(serverName) ? serverName.trim() : null;
+      var resolved = saved is String ? sanitizeServerName(saved) : null;
+      resolved ??= sanitizeServerName(serverName);
       if (resolved == null && staged is String && validName(staged)) {
         resolved = staged.trim();
         await store.update('account:$id', (r) => r['display_name'] = resolved);
-        await store.update('registration:${email.trim().toLowerCase()}', (r) => r.remove('display_name'));
+        await store.delete('registration:${email.trim().toLowerCase()}');
       }
       if (!_valid(ticket)) return;
       name = resolved;

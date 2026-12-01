@@ -3,6 +3,7 @@ package com.fikra.app
 import android.content.BroadcastReceiver
 import android.content.ClipData
 import java.io.File
+import java.util.concurrent.Executors
 import androidx.core.content.FileProvider
 import android.content.Context
 import android.content.Intent
@@ -19,6 +20,7 @@ class MainActivity : FlutterActivity() {
     private var transcriptionChannel: MethodChannel? = null
     private var shareChannel: MethodChannel? = null
     private var powerReceiverRegistered = false
+    private val shareExecutor = Executors.newSingleThreadExecutor()
 
     private val powerReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -57,21 +59,40 @@ class MainActivity : FlutterActivity() {
                         val bytes = call.argument<ByteArray>("bytes") ?: error("bytes")
                         val filename = call.argument<String>("filename") ?: error("filename")
                         val mime = call.argument<String>("mime") ?: error("mime")
+                        require(bytes.size <= 16 * 1024 * 1024)
                         require(filename.matches(Regex("[A-Za-z0-9_-]+\\.(png|json)")))
                         require(mime == "image/png" || mime == "application/json")
-                        val directory = File(cacheDir, "shared_notes").apply { mkdirs() }
-                        directory.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 86400000L }
-                            ?.forEach { it.delete() }
-                        val file = File(directory, filename).apply { writeBytes(bytes) }
-                        val uri = FileProvider.getUriForFile(this, "$packageName.sharing", file)
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = mime
-                            putExtra(Intent.EXTRA_STREAM, uri)
-                            clipData = ClipData.newRawUri("", uri)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        val cacheRoot = cacheDir
+                        val authority = "$packageName.sharing"
+                        shareExecutor.execute {
+                            try {
+                                val directory = File(cacheRoot, "shared_notes").apply { mkdirs() }
+                                directory.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 86400000L }
+                                    ?.forEach { it.delete() }
+                                val file = File(directory, filename).apply { writeBytes(bytes) }
+                                val uri = FileProvider.getUriForFile(this, authority, file)
+                                val intent = Intent(Intent.ACTION_SEND).apply {
+                                    type = mime
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    clipData = ClipData.newRawUri("", uri)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                runOnUiThread {
+                                    if (isDestroyed || isFinishing) {
+                                        result.error("share", null, null)
+                                    } else {
+                                        try {
+                                            startActivity(Intent.createChooser(intent, null))
+                                            result.success(null)
+                                        } catch (_: Exception) {
+                                            result.error("share", null, null)
+                                        }
+                                    }
+                                }
+                            } catch (_: Exception) {
+                                runOnUiThread { result.error("share", null, null) }
+                            }
                         }
-                        startActivity(Intent.createChooser(intent, null))
-                        result.success(null)
                     } catch (_: Exception) {
                         result.error("share", null, null)
                     }
@@ -149,6 +170,7 @@ class MainActivity : FlutterActivity() {
         transcriptionChannel = null
         shareChannel?.setMethodCallHandler(null)
         shareChannel = null
+        shareExecutor.shutdown()
         super.onDestroy()
     }
 }

@@ -260,7 +260,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 16));
       }
     });
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(find.byKey(const ValueKey('composer-close')));
     await tester.pumpAndSettle();
 
     // 3. Chat SSE streaming (60 chunks over 60 historical messages).
@@ -299,7 +299,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('product-note-perf-note-0')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.tap(find.byKey(const ValueKey('note-back')));
       await tester.pumpAndSettle();
     });
 

@@ -69,12 +69,22 @@ class AttachmentStore {
     final effectiveGrace = grace ?? sweepGrace;
     final cutoff = DateTime.now().subtract(effectiveGrace);
     try {
-      await for (final f in (await _temp()).list()) {
+      final tempRoot = await _temp();
+      await for (final f in tempRoot.list()) {
         if (f is! File) continue;
         if (!p.basename(f.path).startsWith(recordingPrefix)) continue;
         if (activePaths.contains(f.path)) continue;
         if (effectiveGrace <= Duration.zero || (await f.lastModified()).isBefore(cutoff)) {
           await deleteQuietly([f.path]);
+        }
+      }
+      final sharedDir = Directory(p.join(tempRoot.path, 'shared_notes'));
+      if (await sharedDir.exists()) {
+        await for (final f in sharedDir.list()) {
+          if (f is! File) continue;
+          if (effectiveGrace <= Duration.zero || (await f.lastModified()).isBefore(cutoff)) {
+            await deleteQuietly([f.path]);
+          }
         }
       }
     } catch (_) {}

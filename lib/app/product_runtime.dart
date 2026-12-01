@@ -120,11 +120,16 @@ class ProductRuntime {
       attempts,
       localUi: uiStore,
       onUnauthorized: () => unawaited(session.expire()),
+      onNoteSavedWithTags: tags.recordSavedAssignment,
+      onNoteDeleted: (noteId) => unawaited(tags.pruneNote(noteId)),
     );
     undo = NoteUndoController(
       repository,
       uiStore,
-      onCommitted: (action, note) => workspace.acceptCommittedChange(action.noteId, note),
+      onCommitted: (action, note) {
+        workspace.acceptCommittedChange(action.noteId, note);
+        if (note == null) unawaited(tags.pruneNote(action.noteId));
+      },
       onUnauthorized: () => unawaited(session.expire()),
     );
     chat = ConversationController(repository, onUnauthorized: () => unawaited(session.expire()));

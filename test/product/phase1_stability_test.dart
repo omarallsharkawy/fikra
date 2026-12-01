@@ -388,7 +388,7 @@ void main() {
       expect(r.capture.state, CaptureState.recording);
 
       // The redesigned composer's close (x) discards the in-progress capture.
-      await tapVisible(tester, find.byTooltip('Cancel').first);
+      await tapVisible(tester, find.byKey(const ValueKey('composer-close')));
       await tester.pumpAndSettle();
       expect(r.capture.state, isNot(CaptureState.recording));
       expect(r.capture.state, CaptureState.idle);

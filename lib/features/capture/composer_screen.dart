@@ -112,11 +112,10 @@ class _ComposerState extends State<ProductComposerScreen> {
                   (w.pendingAttempt == null && !hasContent)
               ? null
               : () async {
-                  final account = w.accountId, scope = w.scope;
+                  final scope = w.scope;
                   final saved = await w.save();
                   if (saved == null || !mounted || scope != w.scope || !identical(_runtime, r)) return;
                   c.clearAfterSave();
-                  unawaited(r.tags.bind(account));
                   if (context.mounted) {
                     final messenger = ScaffoldMessenger.of(context);
                     context.go('/notes');
@@ -144,7 +143,12 @@ class _ComposerState extends State<ProductComposerScreen> {
                     padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 10),
                     child: Row(
                       children: [
-                        RdIconButton('x', label: l.rdCancel, onPressed: () => _close(r)),
+                        RdIconButton(
+                          'x',
+                          key: const ValueKey('composer-close'),
+                          label: l.rdCancel,
+                          onPressed: () => _close(r),
+                        ),
                         const Spacer(),
                         ValueListenableBuilder<int>(
                           valueListenable: w.draftListenable,
@@ -380,7 +384,13 @@ class _ComposerState extends State<ProductComposerScreen> {
                         Row(
                           spacing: 4,
                           children: [
-                            if (compact) RdIconButton('x', label: l.rdCancel, onPressed: () => _close(r)),
+                            if (compact)
+                              RdIconButton(
+                                'x',
+                                key: const ValueKey('composer-close'),
+                                label: l.rdCancel,
+                                onPressed: () => _close(r),
+                              ),
                             RdIconButton(
                               'mic',
                               label: l.rdVoice,
@@ -539,10 +549,11 @@ class _VoiceWaveState extends State<_VoiceWave> with SingleTickerProviderStateMi
   }
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: SizedBox(
-      height: 32,
-      child: AnimatedBuilder(
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: ExcludeSemantics(
+      child: SizedBox(
+        height: 32,
+        child: AnimatedBuilder(
         animation: _animation,
         builder: (context, _) => Row(
           mainAxisSize: MainAxisSize.min,
@@ -566,5 +577,6 @@ class _VoiceWaveState extends State<_VoiceWave> with SingleTickerProviderStateMi
         ),
       ),
     ),
+  ),
   );
 }

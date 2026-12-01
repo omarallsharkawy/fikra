@@ -189,8 +189,8 @@ class SessionController extends ChangeNotifier {
     try {
       final identity = await source.authenticate();
       if (identity == null || ticket != epoch || _disposed) return;
-      final name = identity.name;
-      await _googleExchange(identity.idToken, name != null && ProfileController.validName(name) ? name : null, ticket);
+      final name = ProfileController.sanitizeServerName(identity.name);
+      await _googleExchange(identity.idToken, name, ticket);
     } finally {
       if (ticket == epoch && !_disposed) googleActive = false;
     }
@@ -201,10 +201,10 @@ class SessionController extends ChangeNotifier {
     if (token == null || !ProfileController.validName(name)) {
       throw const ProductFailure(FailureKind.validation, field: 'name');
     }
-    await _googleExchange(token, name.trim(), ticket);
+    await _googleExchange(token, name.trim(), ticket, fromNamePrompt: true);
   });
 
-  Future<void> _googleExchange(String token, String? name, int ticket) async {
+  Future<void> _googleExchange(String token, String? name, int ticket, {bool fromNamePrompt = false}) async {
     try {
       final grant = await repository.exchangeGoogleIdToken(token, name: name);
       await _install(grant, ticket);
@@ -212,9 +212,24 @@ class SessionController extends ChangeNotifier {
       if (ticket != epoch || _disposed) return;
       if (error.kind == FailureKind.validation && error.field == 'name') {
         _pendingGoogleIdToken = token;
+        if (fromNamePrompt) {
+          throw ProductFailure(
+            error.kind,
+            field: 'name',
+            cause: error.cause,
+            status: error.status,
+            retryAfter: error.retryAfter,
+          );
+        }
         return;
       }
-      _pendingGoogleIdToken = null;
+      final transient =
+          error.kind == FailureKind.uncertain ||
+          error.kind == FailureKind.unavailable ||
+          error.kind == FailureKind.quota;
+      if (!(fromNamePrompt && transient)) {
+        _pendingGoogleIdToken = null;
+      }
       throw ProductFailure(
         error.kind,
         field: 'google',

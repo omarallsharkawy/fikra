@@ -14,7 +14,7 @@ class ProductNavigation extends StatefulWidget {
   final void Function(int branch, bool reselect) onSelect;
   static double barHeight(BuildContext c) {
     final scale = MediaQuery.textScalerOf(c).scale(1);
-    return scale <= 1 ? 68 : 40 + 38 * scale;
+    return scale <= 1 ? 68 : (44 + 26 * scale).clamp(68.0, 96.0);
   }
 
   @override
@@ -77,10 +77,11 @@ class _ProductNavigationState extends State<ProductNavigation> {
                         RdText(
                           label,
                           size: 11.5,
+                          height: 1.2,
                           weight: widget.branch == id ? FontWeight.w600 : FontWeight.w400,
                           color: widget.branch == id ? c.text : c.muted,
                           align: TextAlign.center,
-                          lines: 2,
+                          lines: 1,
                         ),
                       ],
                     ),
@@ -90,74 +91,78 @@ class _ProductNavigationState extends State<ProductNavigation> {
             ),
           ),
         );
-        return SizedBox(
-          height: height + 16,
+        final barContent = DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.surface.withValues(alpha: reduced ? .94 : .66),
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(color: Colors.white.withValues(alpha: c.dark ? 0.13 : 0.8)),
+          ),
           child: Stack(
-            clipBehavior: Clip.none,
             children: [
-              PositionedDirectional(
-                start: 0,
-                end: 0,
-                bottom: 0,
-                height: height,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(32),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: c.dark ? 0.38 : 0.14),
-                        offset: const Offset(0, 8),
-                        blurRadius: 28,
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(32),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: c.surface.withValues(alpha: .58),
-                          borderRadius: BorderRadius.circular(32),
-                          border: Border.all(color: Colors.white.withValues(alpha: c.dark ? 0.13 : 0.8)),
-                        ),
-                        child: Stack(
-                          children: [
-                            if (selected >= 0)
-                              AnimatedPositionedDirectional(
-                                duration: motion,
-                                curve: const Cubic(.2, .9, .2, 1),
-                                start: x,
-                                top: 9,
-                                width: width - 4,
-                                height: height - 20,
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: c.purpleSoft,
-                                    borderRadius: BorderRadius.circular(22),
-                                  ),
-                                ),
-                              ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
-                              child: Row(
-                                key: const ValueKey('product-navigation'),
-                                children: [
-                                  tab(1, 0, context.l10n.rdHome, 'home'),
-                                  tab(2, 1, context.l10n.rdMap, 'map'),
-                                  const SizedBox(width: 68),
-                                  tab(3, 2, context.l10n.rdAsk, 'ask'),
-                                  tab(4, 3, context.l10n.rdMe, 'me'),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+              if (selected >= 0)
+                AnimatedPositionedDirectional(
+                  duration: motion,
+                  curve: const Cubic(.2, .9, .2, 1),
+                  start: x,
+                  top: 9,
+                  width: width - 4,
+                  height: height - 20,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: c.purpleSoft,
+                      borderRadius: BorderRadius.circular(22),
                     ),
                   ),
                 ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
+                child: Row(
+                  key: const ValueKey('product-navigation'),
+                  children: [
+                    tab(1, 0, context.l10n.rdHome, 'home'),
+                    tab(2, 1, context.l10n.rdMap, 'map'),
+                    const SizedBox(width: 68),
+                    tab(3, 2, context.l10n.rdAsk, 'ask'),
+                    tab(4, 3, context.l10n.rdMe, 'me'),
+                  ],
+                ),
               ),
+            ],
+          ),
+        );
+        return RepaintBoundary(
+          child: SizedBox(
+            height: height + 16,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                PositionedDirectional(
+                  start: 0,
+                  end: 0,
+                  bottom: 0,
+                  height: height,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(32),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: c.dark ? 0.38 : 0.14),
+                          offset: const Offset(0, 8),
+                          blurRadius: 24,
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(32),
+                      child: reduced
+                          ? barContent
+                          : BackdropFilter(
+                              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                              child: barContent,
+                            ),
+                    ),
+                  ),
+                ),
               Positioned(
                 top: 3,
                 left: (box.maxWidth - 56) / 2,
@@ -190,6 +195,7 @@ class _ProductNavigationState extends State<ProductNavigation> {
               ),
             ],
           ),
+        ),
         );
       },
     );

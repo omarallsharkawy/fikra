@@ -103,8 +103,8 @@ class _MeState extends ConsumerState<ProductMeScreen> {
             filename: 'FIKRAH-notes-${DateTime.now().millisecondsSinceEpoch}.json',
             mime: 'application/json',
           );
-    } catch (_) {
-      if (mounted && account == w.accountId) setState(() => _failure = const ProductFailure(FailureKind.unavailable));
+    } catch (error) {
+      if (mounted && account == w.accountId) setState(() => _failure = ProductFailure.from(error));
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -125,8 +125,8 @@ class _MeState extends ConsumerState<ProductMeScreen> {
       final sharing = ref.watch(noteSharingProvider);
       return RdPage(
         title: l.rdMe,
-        header: SizedBox(
-          height: 60,
+        header: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
           child: Stack(
             children: [
               Padding(
@@ -135,7 +135,7 @@ class _MeState extends ConsumerState<ProductMeScreen> {
                   spacing: 8,
                   children: [
                     const RdLogo(),
-                    Expanded(child: RdText(l.rdMe, size: 22, weight: FontWeight.w600)),
+                    Expanded(child: RdText(l.rdMe, size: 22, weight: FontWeight.w600, lines: 1)),
                   ],
                 ),
               ),
@@ -289,6 +289,7 @@ class _MeState extends ConsumerState<ProductMeScreen> {
               if (await rdConfirm(context, title: l.rdOutq, message: l.rdOutb, confirm: l.rdOut)) {
                 if (context.mounted && account == r.session.account?.id) {
                   await w.flushDraft();
+                  await r.undo.flushNow();
                   await r.session.signOut();
                 }
               }

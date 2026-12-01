@@ -23,6 +23,12 @@
 -keep class androidx.media3.** { *; }
 -dontwarn androidx.media3.**
 
+# Google Sign-In / Credential Manager (google_sign_in ^7.2.0)
+-keep class androidx.credentials.** { *; }
+-dontwarn androidx.credentials.**
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+-dontwarn com.google.android.libraries.identity.googleid.**
+
 # Legacy demo plugins (ffmpeg_kit_flutter_new_min)
 -keep class com.antonkarpenko.ffmpegkit.** { *; }
 -dontwarn com.antonkarpenko.ffmpegkit.**

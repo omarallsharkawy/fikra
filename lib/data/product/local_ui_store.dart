@@ -7,12 +7,14 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 abstract interface class LocalUiStore {
   Future<Map<String, Object?>> read(String record);
   Future<void> update(String record, void Function(Map<String, Object?> value) change);
+  Future<void> delete(String record);
 }
 
 abstract class QueuedLocalUiStore implements LocalUiStore {
   Future<void> _tail = Future.value();
   Future<String?> readValue(String key);
   Future<void> writeValue(String key, String value);
+  Future<void> deleteValue(String key);
   Future<T> _serial<T>(Future<T> Function() action) {
     final result = Completer<T>();
     _tail = _tail.then((_) async {
@@ -26,10 +28,16 @@ abstract class QueuedLocalUiStore implements LocalUiStore {
   }
 
   Map<String, Object?> _decode(String? raw) {
-    if (raw == null) return {};
-    final value = jsonDecode(raw);
-    if (value is! Map<String, dynamic>) throw const FormatException('Invalid local presentation record');
-    return Map<String, Object?>.from(value);
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final value = jsonDecode(raw);
+      if (value is! Map<String, dynamic>) return {};
+      return Map<String, Object?>.from(value);
+    } on FormatException {
+      // Recover gracefully from corrupted local presentation JSON instead of
+      // permanently bricking drafts, tags, profile, and undo for the account.
+      return {};
+    }
   }
 
   @override
@@ -40,6 +48,8 @@ abstract class QueuedLocalUiStore implements LocalUiStore {
     change(value);
     await writeValue(record, jsonEncode(value));
   });
+  @override
+  Future<void> delete(String record) => _serial(() => deleteValue(record));
 }
 
 class MemoryLocalUiStore extends QueuedLocalUiStore {
@@ -49,6 +59,11 @@ class MemoryLocalUiStore extends QueuedLocalUiStore {
   @override
   Future<void> writeValue(String key, String value) async {
     _values[key] = value;
+  }
+
+  @override
+  Future<void> deleteValue(String key) async {
+    _values.remove(key);
   }
 }
 
@@ -61,4 +76,6 @@ class SecureLocalUiStore extends QueuedLocalUiStore {
   Future<String?> readValue(String key) => storage.read(key: _key(key));
   @override
   Future<void> writeValue(String key, String value) => storage.write(key: _key(key), value: value);
+  @override
+  Future<void> deleteValue(String key) => storage.delete(key: _key(key));
 }
