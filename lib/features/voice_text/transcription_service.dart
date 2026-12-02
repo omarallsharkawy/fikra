@@ -18,16 +18,26 @@ class AndroidTranscriptionKeepAlive implements TranscriptionKeepAlive {
     final l = l10n();
     // false: Android refused to start it (the app was already in the
     // background). Work continues while the app is open.
-    final started = await _channel.invokeMethod<bool>('start', {
-      'channel': l.trNotificationChannel,
-      'title': l.trWorking,
-      'text': l.trNotificationLeft(remaining),
-    });
-    if (started == false) developer.log('Foreground service not allowed now', name: 'FIKRA_TRANSCRIPTION');
+    try {
+      final started = await _channel.invokeMethod<bool>('start', {
+        'channel': l.trNotificationChannel,
+        'title': l.trWorking,
+        'text': l.trNotificationLeft(remaining),
+      });
+      if (started == false) developer.log('Foreground service not allowed now', name: 'FIKRA_TRANSCRIPTION');
+    } on MissingPluginException {
+      // Non-Android platforms do not register the Android foreground service.
+    }
   }
 
   @override
-  Future<void> stop() => _channel.invokeMethod<void>('stop');
+  Future<void> stop() async {
+    try {
+      await _channel.invokeMethod<void>('stop');
+    } on MissingPluginException {
+      // Non-Android platforms do not register the Android foreground service.
+    }
+  }
 }
 
 /// Android 13+ asks before an app may post notifications.

@@ -18,7 +18,8 @@ abstract interface class NoteSharing {
 class DeviceNoteSharing implements NoteSharing {
   static const _channel = MethodChannel('fikrah/share');
   @override
-  bool get available => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool get available =>
+      !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
   @override
   Future<void> share(Uint8List bytes, {required String filename, required String mime}) async {
     if (!available) throw const ProductFailure(FailureKind.unavailable);
