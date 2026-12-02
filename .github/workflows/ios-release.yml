@@ -12,6 +12,10 @@ on:
         description: 'Optional GitHub Release tag to attach the unsigned IPA to (e.g. v1.1.0). Leave empty for artifact-only build.'
         required: false
         default: ''
+      macos_runner:
+        description: 'GitHub-hosted macOS runner label (e.g. macos-15, macos-14, macos-latest).'
+        required: false
+        default: 'macos-15'
 
 permissions:
   contents: write
@@ -23,7 +27,7 @@ concurrency:
 jobs:
   build-ios-unsigned-ipa:
     name: Build Unsigned iOS IPA (Sideload)
-    runs-on: macos-latest
+    runs-on: ${{ inputs.macos_runner || 'macos-15' }}
     timeout-minutes: 45
 
     steps:
