@@ -9,10 +9,17 @@ against a different environment). No client secret belongs in the app.
 
 The physical-device profile application ID is `com.fikra.app.stress`; the debug
 signing SHA-1 is `5E:13:1A:11:45:AD:42:3A:E4:E8:E1:C8:A8:6C:0B:A1:9B:69:FF:56`.
-Google Cloud must have a separate **Android** OAuth registration matching both
-values in the same project. The base `com.fikra.app` and its eventual release
-signing key each need a matching Android registration. No iOS target or bundle
-ID was supplied. See [Flutter Android integration](https://pub.dev/packages/google_sign_in_android).
+The production release application ID is `com.fikra.app`; the GitHub Actions
+release keystore (`fikrah-release`) fingerprints are:
+
+- SHA-1: `C0:D3:89:BD:81:35:02:26:5F:2D:C6:1F:60:83:49:12:CB:6C:27:F2`
+- SHA-256: `23:AE:25:D3:67:B6:51:3B:07:21:9D:23:2E:42:4F:4C:6B:71:50:20:E6:3D:14:40:01:DD:40:84:C4:24:8B:49`
+
+Google Cloud must have a separate **Android** OAuth registration in the same
+project for each `(packageName, SHA-1)` pair (`com.fikra.app.stress` for local
+profile testing and `com.fikra.app` for signed release APKs; see
+`GOOGLE_SIGNIN_RELEASE_SETUP.md`). No iOS target or bundle ID was supplied. See
+[Flutter Android integration](https://pub.dev/packages/google_sign_in_android).
 
 The client launches Google's Android account picker and sends only its short-lived
 ID token to `POST /v1/auth/google`; then it retrieves `/v1/auth/me` with the
