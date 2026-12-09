@@ -53,12 +53,28 @@ jobs:
           INPUT_TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+          SEMVER_TAG_REGEX='^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z]+)*$'
+          BUILD_TAG_REGEX='^build-[0-9a-f]{7}$'
+
+          if [ -n "${INPUT_TAG:-}" ] && [[ "${INPUT_TAG}" == *$'\n'* || "${INPUT_TAG}" == *$'\r'* || ! "${INPUT_TAG}" =~ $SEMVER_TAG_REGEX ]]; then
+            echo "ERROR: Invalid release_tag '${INPUT_TAG}'. Expected semantic version tag (e.g. v1.0.0 or v1.2.3-rc.1)." >&2
+            exit 1
+          fi
+
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
-          elif [ -n "$INPUT_TAG" ]; then
+            if [[ "$TAG" == *$'\n'* || "$TAG" == *$'\r'* || ! "$TAG" =~ $SEMVER_TAG_REGEX ]]; then
+              echo "ERROR: Invalid git tag '$TAG'. Expected semantic version tag (e.g. v1.0.0 or v1.2.3-rc.1)." >&2
+              exit 1
+            fi
+          elif [ -n "${INPUT_TAG:-}" ]; then
             TAG="$INPUT_TAG"
           else
             TAG="build-${GITHUB_SHA::7}"
+            if [[ "$TAG" == *$'\n'* || "$TAG" == *$'\r'* || ! "$TAG" =~ $BUILD_TAG_REGEX ]]; then
+              echo "ERROR: Invalid build tag '$TAG'." >&2
+              exit 1
+            fi
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
@@ -96,12 +112,19 @@ jobs:
           TAG: ${{ steps.package.outputs.tag }}
         run: |
           set -euo pipefail
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" release-artifacts/* --clobber
+          SEMVER_TAG_REGEX='^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z]+)*$'
+          if [[ "${TAG:-}" == *$'\n'* || "${TAG:-}" == *$'\r'* || ! "${TAG:-}" =~ $SEMVER_TAG_REGEX ]]; then
+            echo "ERROR: Invalid release tag '${TAG:-}'. Expected semantic version tag (e.g. v1.0.0 or v1.2.3-rc.1)." >&2
+            exit 1
+          fi
+
+          if gh release view -- "$TAG" > /dev/null 2>&1; then
+            gh release upload --clobber -- "$TAG" release-artifacts/*
           else
-            gh release create "$TAG" release-artifacts/* \
+            gh release create \
               --title "FIKRAH ${TAG}" \
               --notes "FIKRAH ${TAG} release (includes unsigned iOS IPA for sideloading via Sideloadly / AltStore / SideStore)." \
               --target "${GITHUB_SHA}" \
-              || gh release upload "$TAG" release-artifacts/* --clobber
+              -- "$TAG" release-artifacts/* \
+              || gh release upload --clobber -- "$TAG" release-artifacts/*
           fi
