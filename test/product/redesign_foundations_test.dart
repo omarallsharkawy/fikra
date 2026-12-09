@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:fikra/core/theme/product_theme.dart';
 import 'package:fikra/core/theme/redesign_tokens.dart';
@@ -8,6 +9,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/app_harness.dart' show loadAppFonts;
+
+Color _composite(Color fg, Color bg) => Color.fromARGB(
+  255,
+  ((fg.r * fg.a + bg.r * (1 - fg.a)) * 255).round(),
+  ((fg.g * fg.a + bg.g * (1 - fg.a)) * 255).round(),
+  ((fg.b * fg.a + bg.b * (1 - fg.a)) * 255).round(),
+);
+
+double _wcagContrast(Color a, Color b) {
+  final la = a.computeLuminance(), lb = b.computeLuminance();
+  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+}
 
 void main() {
   setUpAll(loadAppFonts);
@@ -24,6 +37,39 @@ void main() {
       expect(c.bg, Color(int.parse('ff$bg', radix: 16)));
       expect(c.surface, Color(int.parse('ff$surface', radix: 16)));
       expect(c.text, Color(int.parse('ff$text', radix: 16)));
+    }
+  });
+  test('RdColors.red meets WCAG AA contrast over bg, surface, and redSoft in light and dark modes', () {
+    final light = const RdColors(false);
+    expect(_wcagContrast(light.red, light.bg), greaterThanOrEqualTo(4.5));
+    expect(_wcagContrast(light.red, light.surface), greaterThanOrEqualTo(4.5));
+    expect(_wcagContrast(light.red, light.surface2), greaterThanOrEqualTo(4.5));
+    expect(_wcagContrast(light.red, _composite(light.redSoft, light.bg)), greaterThanOrEqualTo(5.0));
+    expect(_wcagContrast(light.red, _composite(light.redSoft, light.surface)), greaterThanOrEqualTo(5.0));
+
+    final dark = const RdColors(true);
+    expect(_wcagContrast(dark.red, dark.bg), greaterThanOrEqualTo(4.5));
+    expect(_wcagContrast(dark.red, dark.surface), greaterThanOrEqualTo(4.5));
+    expect(_wcagContrast(dark.red, _composite(dark.redSoft, dark.bg)), greaterThanOrEqualTo(4.5));
+    expect(_wcagContrast(dark.red, _composite(dark.redSoft, dark.surface)), greaterThanOrEqualTo(4.5));
+  });
+  testWidgets('RdPage exposes header semantics on its title', (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildProductTheme(Brightness.light),
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const RdPage(title: 'Ideas', children: [RdText('Body')]),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final titleNode = tester.getSemantics(find.text('Ideas'));
+      expect(titleNode.flagsCollection.isHeader, isTrue);
+    } finally {
+      semantics.dispose();
     }
   });
   test('content follows its first strong direction and interpolated names are isolated', () {

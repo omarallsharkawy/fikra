@@ -356,15 +356,12 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
                 runSpacing: 6,
                 children: [
                   for (final tag in r.tags.forNote(note.id)) RdChip(tag.label),
-                  Semantics(
-                    label: l.rdTag,
-                    button: true,
-                    child: RdChip(
-                      '',
-                      key: const ValueKey('note-add-tag'),
-                      icon: 'plus',
-                      onPressed: () => _tags(r, note),
-                    ),
+                  RdChip(
+                    '',
+                    key: const ValueKey('note-add-tag'),
+                    icon: 'plus',
+                    semanticsLabel: l.rdTag,
+                    onPressed: () => _tags(r, note),
                   ),
                 ],
               ),
