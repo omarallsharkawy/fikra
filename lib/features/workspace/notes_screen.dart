@@ -141,6 +141,10 @@ class _ProductNotesScreenState extends State<ProductNotesScreen> {
             onChanged: (v) {
               w.query = v;
               _search?.cancel();
+              if (v.trim().isEmpty) {
+                unawaited(w.search(v));
+                return;
+              }
               final scope = w.scope;
               _search = Timer(const Duration(milliseconds: 350), () {
                 if (mounted && scope == w.scope) unawaited(w.search(v));

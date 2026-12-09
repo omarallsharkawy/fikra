@@ -195,6 +195,7 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
   }
 
   void _zoom(double factor) {
+    if (_viewport.isEmpty) return;
     final world = _motion.world(_viewport.center(Offset.zero));
     final nextScale = (_motion.scale * factor).clamp(.2, 3.0);
     final nextTranslation = _viewport.center(Offset.zero) - world * nextScale;
@@ -260,107 +261,154 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
                       _viewport = size;
                       _fit();
                     }
-                    return MediaQuery(
-                      data: MediaQuery.of(context).copyWith(gestureSettings: const DeviceGestureSettings(touchSlop: 8)),
-                      child: Semantics(
-                        label: context.l10n.rdMap,
-                        customSemanticsActions: {
-                          CustomSemanticsAction(label: context.l10n.productZoomIn): () => _zoom(1.2),
-                          CustomSemanticsAction(label: context.l10n.uiZoomOut): () => _zoom(1 / 1.2),
-                          CustomSemanticsAction(label: context.l10n.uiFitIdeas): _fit,
-                        },
-                        child: Listener(
-                          onPointerDown: (event) {
-                            _pointerPositions[event.pointer] = event.localPosition;
-                            _pointerOrigin =
-                                _pointerPositions.values.reduce((a, b) => a + b) / _pointerPositions.length.toDouble();
-                            if (_pointerPositions.length == 1) {
-                              _pressedNode = _hit(event.localPosition);
-                            }
-                          },
-                          onPointerMove: (event) => _pointerPositions[event.pointer] = event.localPosition,
-                          onPointerUp: (event) => _pointerPositions.remove(event.pointer),
-                          onPointerCancel: (event) => _pointerPositions.remove(event.pointer),
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            dragStartBehavior: DragStartBehavior.down,
-                            onLongPress: _controls,
-                            onScaleStart: (d) {
-                              _startScale = _motion.scale;
-                              _gestureBase = 1;
-                              _gesturePointers = d.pointerCount;
-                              _anchor = _motion.world(_pointerOrigin ?? d.localFocalPoint);
-                              _dragging = d.pointerCount == 1 ? _pressedNode : null;
-                              _dragOffset = _dragging == null ? Offset.zero : _positions[_dragging!]! - _anchor;
-                            },
-                            onScaleUpdate: (d) {
-                              if (_gesturePointers != d.pointerCount) {
-                                _gesturePointers = d.pointerCount;
-                                _gestureBase = d.scale;
-                                _startScale = _motion.scale;
-                                _anchor = _motion.world(d.localFocalPoint);
-                                _dragging = null;
-                              }
-                              if (_dragging != null && d.pointerCount == 1) {
-                                final next = _motion.world(d.localFocalPoint) + _dragOffset;
-                                _positions[_dragging!] = next;
-                                _motion.moveNode(_dragging!, next);
-                              } else {
-                                _dragging = null;
-                                final nextScale = (_startScale * d.scale / _gestureBase).clamp(.2, 3.0);
-                                final nextTranslation = d.localFocalPoint - _anchor * nextScale;
-                                _motion.setViewport(nextScale, nextTranslation);
-                              }
-                            },
-                            onScaleEnd: (_) {
-                              if (_dragging != null) {
-                                _fixed.add(_dragging!);
-                                _dragging = null;
-                                _layout(dragged: true);
-                              }
-                            },
-                            child: ClipRect(
-                              child: RepaintBoundary(
-                                child: Stack(
-                                  clipBehavior: Clip.none,
-                                  children: [
-                                    Positioned.fill(
-                                      child: RepaintBoundary(
-                                        child: CustomPaint(
-                                          painter: _EdgesPainter(
-                                            widget.graph.edges,
-                                            _motion,
-                                            context.rd.line,
-                                            _selected,
+                    return Stack(
+                      children: [
+                        Positioned.fill(
+                          child: MediaQuery(
+                            data: MediaQuery.of(
+                              context,
+                            ).copyWith(gestureSettings: const DeviceGestureSettings(touchSlop: 8)),
+                            child: Semantics(
+                              label: context.l10n.rdMap,
+                              customSemanticsActions: {
+                                CustomSemanticsAction(label: context.l10n.productZoomIn): () => _zoom(1.2),
+                                CustomSemanticsAction(label: context.l10n.uiZoomOut): () => _zoom(1 / 1.2),
+                                CustomSemanticsAction(label: context.l10n.uiFitIdeas): _fit,
+                              },
+                              child: Listener(
+                                onPointerDown: (event) {
+                                  _pointerPositions[event.pointer] = event.localPosition;
+                                  _pointerOrigin =
+                                      _pointerPositions.values.reduce((a, b) => a + b) /
+                                      _pointerPositions.length.toDouble();
+                                  if (_pointerPositions.length == 1) {
+                                    _pressedNode = _hit(event.localPosition);
+                                  }
+                                },
+                                onPointerMove: (event) => _pointerPositions[event.pointer] = event.localPosition,
+                                onPointerUp: (event) => _pointerPositions.remove(event.pointer),
+                                onPointerCancel: (event) => _pointerPositions.remove(event.pointer),
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  dragStartBehavior: DragStartBehavior.down,
+                                  onLongPress: _controls,
+                                  onScaleStart: (d) {
+                                    _startScale = _motion.scale;
+                                    _gestureBase = 1;
+                                    _gesturePointers = d.pointerCount;
+                                    _anchor = _motion.world(_pointerOrigin ?? d.localFocalPoint);
+                                    _dragging = d.pointerCount == 1 ? _pressedNode : null;
+                                    _dragOffset = _dragging == null ? Offset.zero : _positions[_dragging!]! - _anchor;
+                                  },
+                                  onScaleUpdate: (d) {
+                                    if (_gesturePointers != d.pointerCount) {
+                                      _gesturePointers = d.pointerCount;
+                                      _gestureBase = d.scale;
+                                      _startScale = _motion.scale;
+                                      _anchor = _motion.world(d.localFocalPoint);
+                                      _dragging = null;
+                                    }
+                                    if (_dragging != null && d.pointerCount == 1) {
+                                      final next = _motion.world(d.localFocalPoint) + _dragOffset;
+                                      _positions[_dragging!] = next;
+                                      _motion.moveNode(_dragging!, next);
+                                    } else {
+                                      _dragging = null;
+                                      final nextScale = (_startScale * d.scale / _gestureBase).clamp(.2, 3.0);
+                                      final nextTranslation = d.localFocalPoint - _anchor * nextScale;
+                                      _motion.setViewport(nextScale, nextTranslation);
+                                    }
+                                  },
+                                  onScaleEnd: (_) {
+                                    if (_dragging != null) {
+                                      _fixed.add(_dragging!);
+                                      _dragging = null;
+                                      _layout(dragged: true);
+                                    }
+                                  },
+                                  child: ClipRect(
+                                    child: RepaintBoundary(
+                                      child: Stack(
+                                        clipBehavior: Clip.none,
+                                        children: [
+                                          Positioned.fill(
+                                            child: RepaintBoundary(
+                                              child: CustomPaint(
+                                                painter: _EdgesPainter(
+                                                  widget.graph.edges,
+                                                  _motion,
+                                                  context.rd.line,
+                                                  _selected,
+                                                ),
+                                              ),
+                                            ),
                                           ),
-                                        ),
+                                          if (_layingOut) const Center(child: CircularProgressIndicator()),
+                                          if (_layoutFailed)
+                                            Center(
+                                              child: RdButton(
+                                                context.l10n.retry,
+                                                onPressed: () => setState(() {
+                                                  _fingerprint = '';
+                                                  _layout();
+                                                }),
+                                              ),
+                                            ),
+                                          for (final note in widget.graph.nodes)
+                                            if (_motion.nodes[note.id] != null)
+                                              _node(
+                                                note,
+                                                _degree[note.id] ?? 0,
+                                                _selected != null &&
+                                                    note.id != _selected &&
+                                                    !neighbors.contains(note.id),
+                                              ),
+                                        ],
                                       ),
                                     ),
-                                    if (_layingOut) const Center(child: CircularProgressIndicator()),
-                                    if (_layoutFailed)
-                                      Center(
-                                        child: RdButton(
-                                          context.l10n.retry,
-                                          onPressed: () => setState(() {
-                                            _fingerprint = '';
-                                            _layout();
-                                          }),
-                                        ),
-                                      ),
-                                    for (final note in widget.graph.nodes)
-                                      if (_motion.nodes[note.id] != null)
-                                        _node(
-                                          note,
-                                          _degree[note.id] ?? 0,
-                                          _selected != null && note.id != _selected && !neighbors.contains(note.id),
-                                        ),
-                                  ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
+                        PositionedDirectional(
+                          end: 8,
+                          bottom: 8,
+                          child: Material(
+                            key: const ValueKey('graph-controls'),
+                            color: context.rd.surface.withValues(alpha: .88),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: BorderSide(color: context.rd.line),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                RdIconButton(
+                                  'plus',
+                                  key: const ValueKey('graph-zoom-in'),
+                                  label: context.l10n.productZoomIn,
+                                  onPressed: () => _zoom(1.2),
+                                ),
+                                RdIconButton(
+                                  'minus',
+                                  key: const ValueKey('graph-zoom-out'),
+                                  label: context.l10n.uiZoomOut,
+                                  onPressed: () => _zoom(1 / 1.2),
+                                ),
+                                RdIconButton(
+                                  'fit',
+                                  key: const ValueKey('graph-fit'),
+                                  label: context.l10n.uiFitIdeas,
+                                  onPressed: _fit,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     );
                   },
                 ),
