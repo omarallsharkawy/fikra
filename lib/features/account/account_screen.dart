@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/providers.dart';
 import '../../l10n/localizations.dart';
 import '../../core/widgets/fikra_widgets.dart';
+import '../../core/widgets/redesign_segments.dart';
 import '../../core/widgets/redesign_widgets.dart';
 import '../../core/theme/redesign_tokens.dart';
 import '../workspace/product_widgets.dart';
@@ -412,41 +413,31 @@ class _ProductPreferences extends ConsumerWidget {
   const _ProductPreferences();
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
     final theme = ref.watch(appThemeProvider).value ?? AppTheme.system;
     final language = ref.watch(appLanguageProvider).value ?? AppLanguage.en;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DropdownButtonFormField<AppTheme>(
-          key: ValueKey(theme),
-          initialValue: theme,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: context.l10n.appearance),
-          items: [
-            DropdownMenuItem(value: AppTheme.system, child: SmartText(context.l10n.themeSystem)),
-            DropdownMenuItem(value: AppTheme.light, child: SmartText(context.l10n.themeLight)),
-            DropdownMenuItem(value: AppTheme.dark, child: SmartText(context.l10n.themeDark)),
-          ],
-          onChanged: (value) {
-            if (value != null) runAction(context, () => ref.read(settingsRepoProvider).setTheme(value));
-          },
-        ),
-        const SizedBox(height: 16),
-        DropdownButtonFormField<AppLanguage>(
-          key: ValueKey(language),
-          initialValue: language,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: context.l10n.languageSection),
-          items: [
-            DropdownMenuItem(value: AppLanguage.system, child: SmartText(context.l10n.languageSystem)),
-            DropdownMenuItem(value: AppLanguage.ar, child: SmartText(context.l10n.languageArabic)),
-            DropdownMenuItem(value: AppLanguage.en, child: SmartText(context.l10n.languageEnglish)),
-          ],
-          onChanged: (value) {
-            if (value != null) runAction(context, () => ref.read(settingsRepoProvider).setLanguage(value));
-          },
-        ),
-      ],
+    return RdCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          RdText(l.rdLang, weight: FontWeight.w600),
+          RdSegments<AppLanguage>(
+            values: {
+              AppLanguage.system: l.languageSystem,
+              AppLanguage.ar: l.languageArabic,
+              AppLanguage.en: l.languageEnglish,
+            },
+            selected: language,
+            onChanged: (value) => runAction(context, () => ref.read(settingsRepoProvider).setLanguage(value)),
+          ),
+          RdText(l.rdTheme, weight: FontWeight.w600),
+          RdSegments<AppTheme>(
+            values: {AppTheme.light: l.rdLight, AppTheme.dark: l.rdDark, AppTheme.system: l.rdSys},
+            selected: theme,
+            onChanged: (value) => runAction(context, () => ref.read(settingsRepoProvider).setTheme(value)),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -454,20 +445,25 @@ class _ProductPreferences extends ConsumerWidget {
 class ProductSettingsScreen extends StatelessWidget {
   const ProductSettingsScreen({super.key});
   @override
-  Widget build(BuildContext context) => ProductScaffold(
+  Widget build(BuildContext context) => RdPage(
     title: context.l10n.uiSettings,
-    back: true,
+    back: () => context.canPop() ? context.pop() : context.go('/notes'),
     children: [
-      Card(
-        child: ListTile(
-          key: const ValueKey('manage-product-projects'),
-          leading: const Icon(Icons.folder_outlined),
-          title: SmartText(context.l10n.projectsTitle),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => context.push('/settings/projects'),
+      RdCard(
+        key: const ValueKey('manage-product-projects'),
+        onTap: () => context.push('/settings/projects'),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Row(
+            spacing: 12,
+            children: [
+              const RdIcon('file'),
+              Expanded(child: RdText(context.l10n.projectsTitle, weight: FontWeight.w500)),
+              RdIcon('chev', color: context.rd.muted),
+            ],
+          ),
         ),
       ),
-      const SizedBox(height: 20),
       const _ProductPreferences(),
     ],
   );

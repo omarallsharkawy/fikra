@@ -26,6 +26,22 @@ void main() {
       expect(c.text, Color(int.parse('ff$text', radix: 16)));
     }
   });
+  test('product theme defines an opaque bordered dialogTheme in light and dark modes', () {
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      final c = RdColors(brightness == Brightness.dark);
+      final dialogTheme = buildProductTheme(brightness).dialogTheme;
+      expect(dialogTheme.backgroundColor, c.surface);
+      expect(dialogTheme.backgroundColor!.a, 1.0);
+      expect(dialogTheme.elevation, 0);
+      expect(
+        dialogTheme.shape,
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: c.line),
+        ),
+      );
+    }
+  });
   test('content follows its first strong direction and interpolated names are isolated', () {
     expect(rdDirection('مرحبا Inter'), TextDirection.rtl);
     expect(rdDirection('Inter مرحبا'), TextDirection.ltr);
