@@ -354,6 +354,7 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
               child: Wrap(
                 spacing: 6,
                 runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   for (final tag in r.tags.forNote(note.id)) RdChip(tag.label),
                   Semantics(

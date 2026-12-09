@@ -266,6 +266,11 @@ class _ProductConversationScreenState extends State<ProductConversationScreen> {
   );
 }
 
+String _formatSourceTitle(String title) {
+  final chars = title.characters;
+  return chars.length > 14 ? '${chars.take(14).toString().trimRight()}…' : title;
+}
+
 class _ConversationChip extends StatelessWidget {
   const _ConversationChip(this.label, {this.size = 13, this.onTap, this.small = false, this.color});
   final String label;
@@ -350,7 +355,7 @@ class _MessageBubble extends StatelessWidget {
                           key: ValueKey('chat-source-${source.noteId}'),
                           label: source.title ?? l.rdUntitled,
                           child: _ConversationChip(
-                            (source.title ?? l.rdUntitled).characters.take(14).toString(),
+                            _formatSourceTitle(source.title ?? l.rdUntitled),
                             onTap: () => context.push('/note/${source.noteId}'),
                           ),
                         ),

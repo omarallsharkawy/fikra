@@ -184,19 +184,39 @@ class _MeState extends ConsumerState<ProductMeScreen> {
                       borderRadius: BorderRadius.circular(10),
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(minHeight: 44),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Row(
+                          spacing: 8,
                           children: [
-                            if (p.loading)
-                              const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                            else
-                              RdText(p.name ?? l.rdAddName, size: 19, weight: FontWeight.w700),
-                            RdText(
-                              r.session.account?.email ?? '',
-                              size: 13,
-                              color: context.rd.muted,
-                              direction: TextDirection.ltr,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  if (p.loading)
+                                    const SizedBox.square(
+                                      dimension: 20,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  else
+                                    RdText(p.name ?? l.rdAddName, size: 19, weight: FontWeight.w700),
+                                  RdText(
+                                    r.session.account?.email ?? '',
+                                    size: 13,
+                                    color: context.rd.muted,
+                                    direction: TextDirection.ltr,
+                                  ),
+                                ],
+                              ),
                             ),
+                            if (!p.loading)
+                              ExcludeSemantics(
+                                child: RdIcon(
+                                  'chev',
+                                  key: const ValueKey('me-edit-name-cue'),
+                                  size: 18,
+                                  color: context.rd.muted,
+                                ),
+                              ),
                           ],
                         ),
                       ),
