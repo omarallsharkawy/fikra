@@ -96,12 +96,29 @@ jobs:
         env:
           INPUT_TAG: ${{ inputs.release_tag }}
         run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+          set -euo pipefail
+          SEMVER_TAG_REGEX='^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z]+)*$'
+          BUILD_TAG_REGEX='^build-[0-9a-f]{7}$'
+
+          if [ -n "${INPUT_TAG:-}" ] && [[ "${INPUT_TAG}" == *$'\n'* || "${INPUT_TAG}" == *$'\r'* || ! "${INPUT_TAG}" =~ $SEMVER_TAG_REGEX ]]; then
+            echo "ERROR: Invalid release_tag '${INPUT_TAG}'. Expected semantic version tag (e.g. v1.0.0 or v1.2.3-rc.1)." >&2
+            exit 1
+          fi
+
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
-          elif [ -n "$INPUT_TAG" ]; then
+            if [[ "$TAG" == *$'\n'* || "$TAG" == *$'\r'* || ! "$TAG" =~ $SEMVER_TAG_REGEX ]]; then
+              echo "ERROR: Invalid git tag '$TAG'. Expected semantic version tag (e.g. v1.0.0 or v1.2.3-rc.1)." >&2
+              exit 1
+            fi
+          elif [ -n "${INPUT_TAG:-}" ]; then
             TAG="$INPUT_TAG"
           else
             TAG="build-${GITHUB_SHA::7}"
+            if [[ "$TAG" == *$'\n'* || "$TAG" == *$'\r'* || ! "$TAG" =~ $BUILD_TAG_REGEX ]]; then
+              echo "ERROR: Invalid build tag '$TAG'." >&2
+              exit 1
+            fi
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
@@ -136,6 +153,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.package.outputs.tag }}
         run: |
+          set -euo pipefail
+          SEMVER_TAG_REGEX='^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z]+)*$'
+          if [[ "${TAG:-}" == *$'\n'* || "${TAG:-}" == *$'\r'* || ! "${TAG:-}" =~ $SEMVER_TAG_REGEX ]]; then
+            echo "ERROR: Invalid release tag '${TAG:-}'. Expected semantic version tag (e.g. v1.0.0 or v1.2.3-rc.1)." >&2
+            exit 1
+          fi
+
           ARM64_SIZE="$(du -h "release-artifacts/fikrah-${TAG}-arm64-v8a.apk" | cut -f1)"
           ARMV7_SIZE="$(du -h "release-artifacts/fikrah-${TAG}-armeabi-v7a.apk" | cut -f1)"
           X86_64_SIZE="$(du -h "release-artifacts/fikrah-${TAG}-x86_64.apk" | cut -f1)"
@@ -152,12 +176,13 @@ jobs:
           - **\`SHA256SUMS.txt\`** — SHA-256 verification checksums for all APKs.
           EOF
 
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release edit "$TAG" --notes-file release-notes.md
-            gh release upload "$TAG" release-artifacts/* --clobber
+          if gh release view -- "$TAG" > /dev/null 2>&1; then
+            gh release edit --notes-file release-notes.md -- "$TAG"
+            gh release upload --clobber -- "$TAG" release-artifacts/*
           else
-            gh release create "$TAG" release-artifacts/* \
+            gh release create \
               --title "FIKRAH ${TAG}" \
               --notes-file release-notes.md \
-              --target "${GITHUB_SHA}"
+              --target "${GITHUB_SHA}" \
+              -- "$TAG" release-artifacts/*
           fi
