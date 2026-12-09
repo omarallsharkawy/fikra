@@ -286,7 +286,7 @@ class _MeState extends ConsumerState<ProductMeScreen> {
             danger: true,
             onPressed: () async {
               final account = r.session.account?.id;
-              if (await rdConfirm(context, title: l.rdOutq, message: l.rdOutb, confirm: l.rdOut)) {
+              if (await rdConfirm(context, title: l.rdOutq, message: l.rdOutb, confirm: l.rdOut, danger: true)) {
                 if (context.mounted && account == r.session.account?.id) {
                   await w.flushDraft();
                   await r.undo.flushNow();

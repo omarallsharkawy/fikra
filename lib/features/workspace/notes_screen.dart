@@ -173,7 +173,6 @@ class _ProductNotesScreenState extends State<ProductNotesScreen> {
       ];
       return RdPage(
         title: greeting,
-        header: empty ? const SizedBox.shrink() : null,
         body: RefreshIndicator(
           onRefresh: w.retryWorkspace,
           child: CustomScrollView(

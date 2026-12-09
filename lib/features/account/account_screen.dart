@@ -26,13 +26,14 @@ class ProductAccountScreen extends StatefulWidget {
 
 class _ProductAccountScreenState extends State<ProductAccountScreen> {
   String _email = '', _password = '', _token = '', _name = '';
-  bool _register = false, _loginForm = false;
+  bool _register = false, _loginForm = false, _nameTouched = false;
   bool get _validEmail => RegExp(r'^\S+@\S+\.\S+$').hasMatch(_email.trim());
   void _screen({required bool register, bool login = true}) {
     FocusScope.of(context).unfocus();
     setState(() {
       _register = register;
       _loginForm = login;
+      _nameTouched = false;
       _password = '';
       _token = '';
     });
@@ -177,7 +178,10 @@ class _ProductAccountScreenState extends State<ProductAccountScreen> {
               key: const ValueKey('account-name'),
               value: _name,
               label: l.rdNm,
-              onChanged: (v) => setState(() => _name = v),
+              onChanged: (v) => setState(() {
+                _name = v;
+                _nameTouched = true;
+              }),
               enabled: !s.busy,
               autofillHints: const [AutofillHints.givenName],
               inputFormatters: [LengthLimitingTextInputFormatter(40)],
@@ -241,13 +245,29 @@ class _ProductAccountScreenState extends State<ProductAccountScreen> {
             ProductAuthFeedback(s.failure!)
           else if (r.profile.failure != null)
             ProductFailureView(r.profile.failure!)
-          else if (!verifying && !recovery)
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 22),
-              child: _register && _email.isNotEmpty && !_validEmail
-                  ? RdText(l.rdEmerr, size: 13, color: context.rd.red)
-                  : null,
-            ),
+          else if (!verifying && !reset && !sent) ...[
+            if (_email.isNotEmpty && !_validEmail)
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 22),
+                child: Semantics(
+                  liveRegion: true,
+                  child: RdText(l.rdEmerr, size: 13, color: context.rd.red),
+                ),
+              )
+            else if (_register &&
+                !recovery &&
+                !ProfileController.validName(_name) &&
+                (_nameTouched || (_validEmail && validPassword)))
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 22),
+                child: Semantics(
+                  liveRegion: true,
+                  child: RdText(l.rdNameInvalid, size: 13, color: context.rd.red),
+                ),
+              )
+            else
+              const SizedBox(height: 22),
+          ],
           if (verifying) ...[
             RdButton(
               l.apiVerifyEmail,

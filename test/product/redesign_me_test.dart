@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:fikra/core/widgets/redesign_widgets.dart';
 import 'package:fikra/data/settings_repository.dart';
 import 'package:fikra/features/account/session_controller.dart';
 import 'package:fikra/features/workspace/note_share.dart';
@@ -110,6 +111,7 @@ void main() {
       await tester.drag(find.byType(ListView).last, const Offset(0, -360));
       await tester.pumpAndSettle();
       await tapVisible(tester, find.text(l.rdOut));
+      expect(tester.widgetList<RdButton>(find.widgetWithText(RdButton, l.rdOut)).last.danger, isTrue);
       await tapVisible(tester, find.text(l.rdCancel));
       expect(r.session.stage, SessionStage.authenticated);
       await tapVisible(tester, find.text(l.rdOut));
