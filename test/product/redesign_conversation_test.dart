@@ -110,9 +110,29 @@ void main() {
       expect(r.workspace.detail!.id, note.id);
       await tapVisible(tester, find.byTooltip(l.rdHome));
       await tapVisible(tester, find.byKey(const ValueKey('conversation-history')));
-      await tapVisible(tester, find.byKey(ValueKey('open-conversation-${repo.created.id}')));
+      expect(find.byType(ListTile), findsNothing);
+      final rowFinder = find.byKey(ValueKey('open-conversation-${repo.created.id}'));
+      expect(tester.widget(rowFinder), isA<RdCard>());
+      expect(
+        find.descendant(
+          of: rowFinder,
+          matching: find.byWidgetPredicate((w) => w is RdIcon && w.name == 'ask'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: rowFinder,
+          matching: find.byWidgetPredicate((w) => w is RdIcon && w.name == 'chev'),
+        ),
+        findsOneWidget,
+      );
+      await tapVisible(tester, rowFinder);
       expect(find.text('An authoritative repository answer.'), findsOneWidget);
       await tapVisible(tester, find.byKey(const ValueKey('conversation-history')));
+      final deleteButton = tester.widget<RdButton>(find.widgetWithText(RdButton, l.productDeleteConversation2));
+      expect(deleteButton.danger, isTrue);
+      expect(deleteButton.icon, 'del');
       await tapVisible(tester, find.text(l.productDeleteConversation2));
       await tapVisible(tester, find.text(l.productDelete));
       expect(repo.deletes, 1);

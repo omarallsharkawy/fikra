@@ -560,27 +560,42 @@ class ProductConversationHistoryScreen extends StatelessWidget {
                     itemCount: conversations.length,
                     itemBuilder: (context, index) {
                       final conversation = conversations[index];
-                      return RdCard(
-                        padding: 0,
-                        child: ListTile(
+                      final active = c.current?.conversation.id == conversation.id;
+                      final iconColor = locked
+                          ? context.rd.muted
+                          : active
+                          ? context.rd.purple
+                          : context.rd.muted;
+                      return Semantics(
+                        selected: active,
+                        child: RdCard(
                           key: ValueKey('open-conversation-${conversation.id}'),
-                          enabled: !locked,
-                          selected: c.current?.conversation.id == conversation.id,
-                          leading: Icon(
-                            c.current?.conversation.id == conversation.id
-                                ? Icons.check_circle_outline
-                                : Icons.chat_bubble_outline,
+                          ai: active,
+                          onTap: locked
+                              ? null
+                              : () async {
+                                  await c.open(conversation.id);
+                                  if (context.mounted &&
+                                      scope == r.workspace.scope &&
+                                      c.failure == null &&
+                                      c.current?.conversation.id == conversation.id) {
+                                    back();
+                                  }
+                                },
+                          child: Row(
+                            spacing: 12,
+                            children: [
+                              RdIcon('ask', color: iconColor),
+                              Expanded(
+                                child: RdText(
+                                  conversation.title ?? context.l10n.rdNewc,
+                                  weight: active ? FontWeight.w600 : FontWeight.w400,
+                                  color: locked ? context.rd.muted : null,
+                                ),
+                              ),
+                              RdIcon('chev', color: iconColor, flip: true),
+                            ],
                           ),
-                          title: RdText(conversation.title ?? context.l10n.rdNewc),
-                          onTap: () async {
-                            await c.open(conversation.id);
-                            if (context.mounted &&
-                                scope == r.workspace.scope &&
-                                c.failure == null &&
-                                c.current?.conversation.id == conversation.id) {
-                              back();
-                            }
-                          },
                         ),
                       );
                     },
@@ -589,9 +604,10 @@ class ProductConversationHistoryScreen extends StatelessWidget {
                     children: [
                       if (c.current != null) ...[
                         const SizedBox(height: 24),
-                        TextButton.icon(
-                          icon: const Icon(Icons.delete_outline),
-                          label: SmartText(context.l10n.productDeleteConversation2),
+                        RdButton(
+                          context.l10n.productDeleteConversation2,
+                          danger: true,
+                          icon: 'del',
                           onPressed: locked
                               ? null
                               : () async {

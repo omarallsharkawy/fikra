@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:fikra/app/product_router.dart';
@@ -141,4 +142,52 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
     await cleanup(tester);
   });
+
+  testWidgets('sharing a note displays a visible progress indicator until PNG share finishes', (tester) async {
+    final shareStarted = Completer<void>();
+    final shareFinished = Completer<void>();
+    final sharing = _PendingNoteSharing(shareStarted, shareFinished);
+    final r = await boot(tester, sharing: sharing);
+    await r.session.login('reader@example.invalid', 'fixture-only');
+    await tester.pumpAndSettle();
+    final note = r.workspace.notes.first;
+    final container = ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+    container.read(productRouterProvider).go('/note/${note.id}');
+    await tester.pumpAndSettle();
+    final l = tester.element(find.byType(Scaffold).first).l10n;
+
+    expect(find.byKey(const ValueKey('note-share-progress')), findsNothing);
+    await tapVisible(tester, find.byKey(const ValueKey('note-menu')));
+    await tester.tap(find.text(l.rdShare));
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('note-share-progress')), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.byKey(const ValueKey('note-menu')), findsOneWidget);
+
+    for (var i = 0; i < 40 && !shareStarted.isCompleted; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+      await tester.pump();
+    }
+    expect(shareStarted.isCompleted, isTrue);
+    expect(find.byKey(const ValueKey('note-share-progress')), findsOneWidget);
+
+    shareFinished.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('note-share-progress')), findsNothing);
+    expect(tester.takeException(), isNull);
+    await cleanup(tester);
+  });
+}
+
+class _PendingNoteSharing implements NoteSharing {
+  _PendingNoteSharing(this.started, this.finished);
+  final Completer<void> started, finished;
+  @override
+  bool get available => true;
+  @override
+  Future<void> share(Uint8List bytes, {required String filename, required String mime}) async {
+    if (!started.isCompleted) started.complete();
+    await finished.future;
+  }
 }
