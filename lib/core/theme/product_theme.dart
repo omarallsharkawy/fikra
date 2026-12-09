@@ -91,6 +91,14 @@ ThemeData buildProductTheme(Brightness brightness) {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16) + const EdgeInsets.only(bottom: 84),
     ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: c.surface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: c.line),
+      ),
+    ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: c.surface,
       modalBarrierColor: const Color(0x80000000),

@@ -2,12 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:fikra/core/widgets/redesign_segments.dart';
+import 'package:fikra/core/widgets/redesign_widgets.dart';
 import 'package:fikra/data/settings_repository.dart';
 import 'package:fikra/features/account/session_controller.dart';
 import 'package:fikra/features/workspace/note_share.dart';
+import 'package:fikra/features/workspace/product_widgets.dart';
 import 'package:fikra/l10n/localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import '../support/app_harness.dart' show loadAppFonts;
 import 'navigation_test.dart' show boot, cleanup, tapVisible;
@@ -121,4 +125,45 @@ void main() {
       tester.platformDispatcher.clearPlatformBrightnessTestValue();
     });
   }
+  testWidgets('Settings uses RdPage chrome and stays synchronized with Me language options', (tester) async {
+    final settings = MutablePreferences();
+    final r = await boot(tester, settings: settings, size: const Size(360, 800));
+    await r.session.login('reader@example.invalid', 'fixture-only');
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.byKey(const ValueKey('nav-3')));
+    final meLanguage = tester.widget<RdSegments<AppLanguage>>(find.byType(RdSegments<AppLanguage>));
+    expect(meLanguage.values.keys, [AppLanguage.system, AppLanguage.ar, AppLanguage.en]);
+
+    GoRouter.of(tester.element(find.byKey(const ValueKey('product-navigation')))).push('/settings');
+    await tester.pumpAndSettle();
+    expect(find.byType(RdPage), findsOneWidget);
+    expect(find.byType(ProductScaffold), findsNothing);
+    expect(find.byType(DropdownButtonFormField<AppLanguage>), findsNothing);
+    expect(find.byType(DropdownButtonFormField<AppTheme>), findsNothing);
+    expect(find.byKey(const ValueKey('manage-product-projects')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('manage-product-projects')),
+        matching: find.byWidgetPredicate((w) => w is RdIcon && w.name == 'chev'),
+      ),
+      findsOneWidget,
+    );
+
+    final settingsLanguage = tester.widget<RdSegments<AppLanguage>>(find.byType(RdSegments<AppLanguage>));
+    expect(settingsLanguage.values.keys, meLanguage.values.keys);
+
+    await tapVisible(
+      tester,
+      find.descendant(of: find.byType(RdSegments<AppLanguage>), matching: find.text('System')),
+    );
+    expect(settings.language, AppLanguage.system);
+
+    GoRouter.of(tester.element(find.byType(RdPage))).pop();
+    await tester.pumpAndSettle();
+    final updatedMeLanguage = tester.widget<RdSegments<AppLanguage>>(find.byType(RdSegments<AppLanguage>));
+    expect(updatedMeLanguage.selected, AppLanguage.system);
+    expect(tester.takeException(), isNull);
+    await cleanup(tester);
+    await settings.dispose();
+  });
 }
