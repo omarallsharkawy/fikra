@@ -78,6 +78,16 @@ void main() {
       'ggml-small.bin',
       'ggml-small-q5_1.bin',
     });
-    expect(modelUrl(spikeModels.first), 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin');
+    expect(
+      modelUrl(spikeModels.first),
+      'https://huggingface.co/ggerganov/whisper.cpp/resolve/$whisperModelRevision/ggml-tiny-q5_1.bin',
+    );
+    expect(modelUrl(spikeModels.first), isNot(contains('/resolve/main/')));
+    final sha256Pattern = RegExp(r'^[0-9a-f]{64}$');
+    for (final model in spikeModels) {
+      expect(model.expectedBytes, isNotNull);
+      expect(model.expectedBytes!, greaterThan(1024 * 1024));
+      expect(model.sha256, matches(sha256Pattern));
+    }
   });
 }
