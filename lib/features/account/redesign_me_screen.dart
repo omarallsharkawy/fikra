@@ -244,7 +244,11 @@ class _MeState extends ConsumerState<ProductMeScreen> {
               children: [
                 RdText(l.rdLang, weight: FontWeight.w600),
                 RdSegments<AppLanguage>(
-                  values: {AppLanguage.ar: l.languageArabic, AppLanguage.en: l.languageEnglish},
+                  values: {
+                    AppLanguage.system: l.languageSystem,
+                    AppLanguage.ar: l.languageArabic,
+                    AppLanguage.en: l.languageEnglish,
+                  },
                   selected: language,
                   onChanged: _preferencesBusy
                       ? null
