@@ -135,7 +135,12 @@ class _MeState extends ConsumerState<ProductMeScreen> {
                   spacing: 8,
                   children: [
                     const RdLogo(),
-                    Expanded(child: RdText(l.rdMe, size: 22, weight: FontWeight.w600, lines: 1)),
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: RdText(l.rdMe, size: 22, weight: FontWeight.w600, lines: 1),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -173,7 +178,12 @@ class _MeState extends ConsumerState<ProductMeScreen> {
                     color: context.rd.purple,
                     border: Border.all(color: context.rd.lime, width: 3),
                   ),
-                  child: RdText(p.initial, size: 28, color: Colors.white, weight: FontWeight.w600),
+                  child: RdText(
+                    p.initial,
+                    size: 28,
+                    color: context.rd.dark ? context.rd.bg : Colors.white,
+                    weight: FontWeight.w600,
+                  ),
                 ),
                 Expanded(
                   child: Semantics(

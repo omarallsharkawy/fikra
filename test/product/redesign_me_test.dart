@@ -1,8 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:fikra/core/theme/redesign_tokens.dart';
+import 'package:fikra/core/widgets/redesign_widgets.dart';
 import 'package:fikra/data/settings_repository.dart';
+import 'package:fikra/features/account/redesign_me_screen.dart';
 import 'package:fikra/features/account/session_controller.dart';
 import 'package:fikra/features/workspace/note_share.dart';
 import 'package:fikra/l10n/localizations.dart';
@@ -11,6 +15,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/app_harness.dart' show loadAppFonts;
 import 'navigation_test.dart' show boot, cleanup, tapVisible;
+
+double _wcagContrast(Color a, Color b) {
+  final la = a.computeLuminance(), lb = b.computeLuminance();
+  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+}
 
 class MutablePreferences implements SettingsRepository {
   AppLanguage language = AppLanguage.en;
@@ -119,6 +128,39 @@ void main() {
       await cleanup(tester);
       await settings.dispose();
       tester.platformDispatcher.clearPlatformBrightnessTestValue();
+    });
+  }
+
+  for (final mode in [AppTheme.dark, AppTheme.light]) {
+    testWidgets('Me avatar foreground meets WCAG AA contrast and title has header semantics (${mode.name})', (
+      tester,
+    ) async {
+      final settings = MutablePreferences()..theme = mode;
+      final semantics = tester.ensureSemantics();
+      try {
+        final r = await boot(tester, settings: settings, size: const Size(360, 800));
+        await r.session.login('reader@example.invalid', 'fixture-only');
+        await tester.pumpAndSettle();
+        await tapVisible(tester, find.byKey(const ValueKey('nav-3')));
+
+        final meFinder = find.byType(ProductMeScreen);
+        final rd = RdColors(mode == AppTheme.dark);
+        final initialText = tester.widget<RdText>(
+          find.descendant(of: meFinder, matching: find.byWidgetPredicate((w) => w is RdText && w.text == r.profile.initial && w.size == 28)),
+        );
+        final expectedColor = mode == AppTheme.dark ? rd.bg : Colors.white;
+        expect(initialText.color, expectedColor);
+        expect(_wcagContrast(initialText.color!, rd.purple), greaterThanOrEqualTo(4.5));
+
+        final l = tester.element(meFinder).l10n;
+        final headerNode = tester.getSemantics(find.descendant(of: meFinder, matching: find.text(l.rdMe)));
+        expect(headerNode.flagsCollection.isHeader, isTrue);
+
+        await cleanup(tester);
+      } finally {
+        semantics.dispose();
+        await settings.dispose();
+      }
     });
   }
 }
