@@ -1,5 +1,6 @@
 import java.io.FileInputStream
 import java.util.Properties
+import org.gradle.api.GradleException
 
 plugins {
     id("com.android.application")
@@ -16,11 +17,33 @@ val releaseKeyAlias = keystoreProperties.getProperty("keyAlias")?.takeIf { it.is
 val releaseKeyPassword = keystoreProperties.getProperty("keyPassword")?.takeIf { it.isNotBlank() }
 val releaseStoreFilePath = keystoreProperties.getProperty("storeFile")?.takeIf { it.isNotBlank() }
 val releaseStorePassword = keystoreProperties.getProperty("storePassword")?.takeIf { it.isNotBlank() }
+val releaseStoreFile = releaseStoreFilePath?.let { rootProject.file(it) }
 val hasReleaseKeystore =
     releaseKeyAlias != null &&
         releaseKeyPassword != null &&
-        releaseStoreFilePath != null &&
+        releaseStoreFile != null &&
+        releaseStoreFile.exists() &&
+        releaseStoreFile.isFile &&
         releaseStorePassword != null
+val allowDebugReleaseSigning =
+    (project.findProperty("allowDebugReleaseSigning")?.toString()?.equals("true", ignoreCase = true)) == true
+val isReleaseBuildRequested =
+    gradle.startParameter.taskNames.any { taskName ->
+        taskName.contains("release", ignoreCase = true)
+    }
+
+fun releaseSigningErrorMessage(): String {
+    val reason =
+        if (releaseStoreFile != null && (!releaseStoreFile.exists() || !releaseStoreFile.isFile)) {
+            "Keystore file configured in android/key.properties does not exist: ${releaseStoreFile.path}."
+        } else {
+            "Missing or incomplete android/key.properties (requires non-blank keyAlias, keyPassword, storeFile, and storePassword)."
+        }
+    return "Release signing is not configured. $reason " +
+        "Configure android/key.properties with the production keystore, or pass " +
+        "-PallowDebugReleaseSigning=true (or ORG_GRADLE_PROJECT_allowDebugReleaseSigning=true) " +
+        "for explicit local debug-signed release testing."
+}
 
 android {
     namespace = "com.fikra.app"
@@ -53,7 +76,7 @@ android {
             create("release") {
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
-                storeFile = rootProject.file(releaseStoreFilePath!!)
+                storeFile = releaseStoreFile
                 storePassword = releaseStorePassword
             }
         }
@@ -61,13 +84,20 @@ android {
 
     buildTypes {
         release {
-            // Use android/key.properties when present; fall back to debug keys for
-            // local `flutter run --release` testing.
-            signingConfig = if (hasReleaseKeystore) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            // Require android/key.properties with an existing keystore for release builds.
+            // Local developers may explicitly opt in to debug signing via
+            // -PallowDebugReleaseSigning=true or ORG_GRADLE_PROJECT_allowDebugReleaseSigning=true.
+            signingConfig =
+                when {
+                    hasReleaseKeystore -> signingConfigs.getByName("release")
+                    allowDebugReleaseSigning -> signingConfigs.getByName("debug")
+                    else -> {
+                        if (isReleaseBuildRequested) {
+                            throw GradleException(releaseSigningErrorMessage())
+                        }
+                        null
+                    }
+                }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -79,6 +109,19 @@ android {
         // a separate app, so they can never replace or uninstall the real one
         // and its notes.
         maybeCreate("profile").applicationIdSuffix = ".stress"
+    }
+}
+
+if (!hasReleaseKeystore && !allowDebugReleaseSigning) {
+    gradle.taskGraph.whenReady {
+        val runsReleaseTask =
+            allTasks.any { task ->
+                task.project.path == project.path &&
+                    task.name.contains("release", ignoreCase = true)
+            }
+        if (runsReleaseTask) {
+            throw GradleException(releaseSigningErrorMessage())
+        }
     }
 }
 
