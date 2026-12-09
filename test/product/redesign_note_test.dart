@@ -141,4 +141,53 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
     await cleanup(tester);
   });
+
+  testWidgets('note-add-tag chip exposes a single button semantics node with localized label', (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      final r = await boot(tester, knowledge: NoteSpy(), locale: const Locale('en'));
+      await r.session.login('reader@example.invalid', 'fixture-only');
+      await tester.pumpAndSettle();
+      final note = r.workspace.notes.first;
+      final container = ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+      container.read(productRouterProvider).go('/note/${note.id}');
+      await tester.pumpAndSettle();
+
+      final addTagFinder = find.byKey(const ValueKey('note-add-tag'));
+      expect(addTagFinder, findsOneWidget);
+      final l = tester.element(addTagFinder).l10n;
+
+      // Verify no outer Semantics(button: true) wraps the RdChip.
+      final buttonAncestors = find
+          .ancestor(
+            of: addTagFinder,
+            matching: find.byWidgetPredicate((w) => w is Semantics && w.properties.button == true),
+          )
+          .evaluate();
+      expect(buttonAncestors, isEmpty);
+
+      // Verify the single semantics node for note-add-tag is a button with label l.rdTag and no nested button child.
+      final node = tester.getSemantics(addTagFinder);
+      expect(node.label, l.rdTag);
+      expect(node.flagsCollection.isButton, isTrue);
+      var nestedButtons = 0;
+      void visit(dynamic child) {
+        if (child.flagsCollection.isButton == true) nestedButtons++;
+        child.visitChildren((dynamic c) {
+          visit(c);
+          return true;
+        });
+      }
+
+      node.visitChildren((child) {
+        visit(child);
+        return true;
+      });
+      expect(nestedButtons, 0);
+
+      await cleanup(tester);
+    } finally {
+      semantics.dispose();
+    }
+  });
 }

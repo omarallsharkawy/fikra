@@ -17,7 +17,7 @@ class RdColors extends ThemeExtension<RdColors> {
   Color get purple => Color(dark ? 0xff9b82ff : 0xff5b3fd9);
   Color get purpleSoft => Color(dark ? 0x249b82ff : 0x1a5b3fd9);
   Color get blue => Color(dark ? 0xff7ba0ff : 0xff2f5be0);
-  Color get red => Color(dark ? 0xffff7b7b : 0xffc92a2a);
+  Color get red => Color(dark ? 0xffff7b7b : 0xffb42323);
   Color get redSoft => Color(dark ? 0x1fff7b7b : 0x1ac92a2a);
   Color get added => Color(dark ? 0x3850c878 : 0x2e28a050);
   Color get removed => Color(dark ? 0x33ff7b7b : 0x26c92a2a);
