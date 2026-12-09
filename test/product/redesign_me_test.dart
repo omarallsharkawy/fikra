@@ -122,6 +122,7 @@ void main() {
       await tester.drag(find.byType(ListView).last, const Offset(0, -360));
       await tester.pumpAndSettle();
       await tapVisible(tester, find.text(l.rdOut));
+      expect(tester.widgetList<RdButton>(find.widgetWithText(RdButton, l.rdOut)).last.danger, isTrue);
       await tapVisible(tester, find.text(l.rdCancel));
       expect(r.session.stage, SessionStage.authenticated);
       await tapVisible(tester, find.text(l.rdOut));

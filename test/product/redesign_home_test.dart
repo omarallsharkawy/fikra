@@ -36,6 +36,8 @@ void main() {
     expect(r.workspace.failure, isNull);
     expect(find.text(l.rdFirst), findsOneWidget);
     expect(find.text(l.rdStart), findsOneWidget);
+    expect(find.byType(RdLogo), findsOneWidget);
+    expect(find.text(l.rdNeutralGreeting), findsOneWidget);
     expect(tester.takeException(), isNull);
     await cleanup(tester);
   });
@@ -99,6 +101,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('First account'), findsNothing);
       expect(find.text(l.rdFirst), findsOneWidget);
+      expect(find.byType(RdLogo), findsOneWidget);
+      expect(find.text(l.rdNeutralGreeting), findsOneWidget);
       expect(find.text(l.rdNamePrompt), findsOneWidget);
       expect(tester.takeException(), isNull);
       await cleanup(tester);
