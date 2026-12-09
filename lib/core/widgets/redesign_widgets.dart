@@ -136,6 +136,13 @@ class _IconPainter extends CustomPainter {
       case 'plus':
         line(12, 5, 12, 19);
         line(5, 12, 19, 12);
+      case 'minus':
+        line(5, 12, 19, 12);
+      case 'fit':
+        path(const [Offset(4, 9), Offset(4, 4), Offset(9, 4)]);
+        path(const [Offset(15, 4), Offset(20, 4), Offset(20, 9)]);
+        path(const [Offset(20, 15), Offset(20, 20), Offset(15, 20)]);
+        path(const [Offset(9, 20), Offset(4, 20), Offset(4, 15)]);
       case 'back':
         path(const [Offset(15, 5), Offset(8, 12), Offset(15, 19)]);
       case 'more':
@@ -345,7 +352,7 @@ class RdChip extends StatelessWidget {
               borderRadius: BorderRadius.circular(99),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-                child: Align(alignment: Alignment.topCenter, widthFactor: 1, heightFactor: 1, child: child),
+                child: Align(alignment: Alignment.center, widthFactor: 1, heightFactor: 1, child: child),
               ),
             ),
           );
