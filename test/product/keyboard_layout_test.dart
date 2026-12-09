@@ -104,6 +104,11 @@ void main() {
                 final viewport = tester.getRect(find.ancestor(of: field, matching: find.byType(ListView)).first);
                 expect(caret.top, greaterThanOrEqualTo(viewport.top - 1));
                 expect(caret.bottom, lessThanOrEqualTo(viewport.bottom + 1), reason: 'caret clipped by Capture tools');
+                expect(
+                  rect.top - viewport.bottom,
+                  lessThanOrEqualTo(16),
+                  reason: 'keyboard toolbar must not reserve dead vertical space above the action row',
+                );
               }
             } else {
               expect(action.hitTestable(), findsOneWidget);
@@ -138,4 +143,41 @@ void main() {
       }
     }
   }
+
+  testWidgets('composer keyboard toolbar stays compact and clears bottom system gesture insets', (tester) async {
+    addTearDown(() async {
+      tester.view.resetViewInsets();
+      tester.view.resetViewPadding();
+      tester.view.resetPadding();
+      if (tester.testTextInput.isRegistered) tester.testTextInput.hide();
+      await cleanup(tester);
+    });
+    const size = Size(640, 360);
+    const gestureInset = 34.0;
+    const keyboardInset = 180.0;
+    final r = await boot(tester, locale: const Locale('en'), size: size);
+    await r.session.login('reader@example.invalid', 'fixture-only');
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.byKey(const ValueKey('nav-add')));
+    tester.view.viewPadding = const FakeViewPadding(bottom: gestureInset);
+    tester.view.padding = const FakeViewPadding(bottom: 0);
+    tester.view.viewInsets = const FakeViewPadding(bottom: keyboardInset);
+    await tester.pumpAndSettle();
+
+    final viewport = tester.getRect(find.byKey(const ValueKey('capture-editor-viewport')));
+    final saveRect = tester.getRect(find.byKey(const ValueKey('save-product-note')));
+    final closeFinder = find.byKey(const ValueKey('composer-close'));
+    expect(closeFinder, findsOneWidget);
+    expect(saveRect.top - viewport.bottom, lessThanOrEqualTo(16));
+    expect(saveRect.bottom, lessThanOrEqualTo(size.height - keyboardInset));
+
+    // When bottom gesture inset exceeds keyboard inset, SafeArea keeps the toolbar clear of the gesture bar.
+    const smallInset = 10.0;
+    tester.view.viewInsets = const FakeViewPadding(bottom: smallInset);
+    tester.view.padding = const FakeViewPadding(bottom: gestureInset - smallInset);
+    await tester.pumpAndSettle();
+    final insetSaveRect = tester.getRect(find.byKey(const ValueKey('save-product-note')));
+    expect(insetSaveRect.bottom, lessThanOrEqualTo(size.height - gestureInset));
+    expect(tester.takeException(), isNull);
+  });
 }

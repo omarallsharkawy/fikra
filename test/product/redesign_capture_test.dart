@@ -1,3 +1,4 @@
+import 'package:fikra/core/widgets/redesign_widgets.dart';
 import 'package:fikra/l10n/localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,4 +63,39 @@ void main() {
       });
     }
   }
+
+  testWidgets('Capture wraps multiple draft tags horizontally and truncates long tag labels cleanly', (tester) async {
+    final r = await boot(tester, locale: const Locale('en'), size: const Size(360, 800));
+    await r.session.login('other@example.invalid', 'fixture-only');
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.byKey(const ValueKey('nav-add')));
+
+    final alpha = (await r.tags.create('Alpha'))!;
+    final beta = (await r.tags.create('Beta'))!;
+    final gamma = (await r.tags.create('Gamma'))!;
+    const longLabel =
+        'A very long tag label that should truncate cleanly inside the two hundred forty pixel limited box';
+    final longTag = (await r.tags.create(longLabel))!;
+    r.workspace.updateDraft(tagIds: {alpha.id, beta.id, gamma.id, longTag.id});
+    await tester.pumpAndSettle();
+
+    final viewport = find.byKey(const ValueKey('capture-editor-viewport'));
+    final tagWrap = find.descendant(of: viewport, matching: find.byType(Wrap));
+    expect(tagWrap, findsOneWidget);
+
+    final alphaChip = find.ancestor(of: find.text('Alpha'), matching: find.byType(RdChip));
+    final betaChip = find.ancestor(of: find.text('Beta'), matching: find.byType(RdChip));
+    final longChip = find.ancestor(of: find.text(longLabel), matching: find.byType(RdChip));
+
+    final alphaRect = tester.getRect(alphaChip);
+    final betaRect = tester.getRect(betaChip);
+    final longRect = tester.getRect(longChip);
+
+    expect(betaRect.top, closeTo(alphaRect.top, 1.0), reason: 'short tags should flow horizontally on the same row');
+    expect(betaRect.left, greaterThan(alphaRect.right));
+    expect(longRect.top, greaterThan(alphaRect.top), reason: 'overflowing tags should wrap to the next line');
+    expect(longRect.width, lessThanOrEqualTo(264), reason: 'long tag should truncate within RdChip 240px LimitedBox');
+    expect(tester.takeException(), isNull);
+    await cleanup(tester);
+  });
 }

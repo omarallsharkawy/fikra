@@ -291,19 +291,21 @@ class _ComposerState extends State<ProductComposerScreen> {
                         TextButton(onPressed: c.close, child: SmartText(l.productDiscardRecording)),
                       ValueListenableBuilder<int>(
                         valueListenable: w.draftListenable,
-                        builder: (context, _, _) => Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final tag in r.tags.tags.where((tag) => w.draft.tagIds.contains(tag.id)))
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 6),
-                                child: Align(
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: RdChip(tag.label, small: true),
-                                ),
-                              ),
-                          ],
-                        ),
+                        builder: (context, _, _) {
+                          final selectedTags = [
+                            for (final tag in r.tags.tags)
+                              if (w.draft.tagIds.contains(tag.id)) tag,
+                          ];
+                          if (selectedTags.isEmpty) return const SizedBox.shrink();
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 8, bottom: 8),
+                            child: Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [for (final tag in selectedTags) RdChip(tag.label, small: true)],
+                            ),
+                          );
+                        },
                       ),
                       for (final pdf in c.localPdfs)
                         ListTile(
@@ -364,62 +366,66 @@ class _ComposerState extends State<ProductComposerScreen> {
                       ),
                     ),
                   ),
-                Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (!keyboard)
-                        ValueListenableBuilder<bool>(
-                          valueListenable: w.draftHasContentListenable,
-                          builder: (context, hasContent, _) => hasContent
-                              ? const SizedBox.shrink()
-                              : Padding(
-                                  padding: const EdgeInsets.only(bottom: 6),
-                                  child: RdText(l.rdSh, size: 13, color: context.rd.muted),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: keyboard ? Border(top: BorderSide(color: context.rd.line)) : null,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(16, keyboard ? 8 : 0, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (!keyboard)
+                          ValueListenableBuilder<bool>(
+                            valueListenable: w.draftHasContentListenable,
+                            builder: (context, hasContent, _) => hasContent
+                                ? const SizedBox.shrink()
+                                : Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: RdText(l.rdSh, size: 13, color: context.rd.muted),
+                                  ),
+                          ),
+                        if (keyboard)
+                          Row(
+                            spacing: 4,
+                            children: [
+                              if (compact)
+                                RdIconButton(
+                                  'x',
+                                  key: const ValueKey('composer-close'),
+                                  label: l.rdCancel,
+                                  onPressed: () => _close(r),
                                 ),
-                        ),
-                      if (keyboard) const SizedBox(height: 44),
-                      if (keyboard)
-                        Row(
-                          spacing: 4,
-                          children: [
-                            if (compact)
                               RdIconButton(
-                                'x',
-                                key: const ValueKey('composer-close'),
-                                label: l.rdCancel,
-                                onPressed: () => _close(r),
+                                'mic',
+                                label: l.rdVoice,
+                                onPressed: locked || c.active || c.pickingPdf ? null : c.start,
                               ),
-                            RdIconButton(
-                              'mic',
-                              label: l.rdVoice,
-                              onPressed: locked || c.active || c.pickingPdf ? null : c.start,
-                            ),
-                            RdIconButton(
-                              'file',
-                              label: l.rdPdf,
-                              onPressed: c.pickingPdf || c.active ? null : c.pickPdf,
-                            ),
-                            RdIconButton(
-                              'tag',
-                              label: l.rdTag,
-                              onPressed: locked || r.tags.loading
-                                  ? null
-                                  : () async {
-                                      final scope = w.scope;
-                                      final selected = await pickNoteTags(context, r.tags, w.draft.tagIds);
-                                      if (mounted && selected != null && scope == w.scope && identical(_runtime, r)) {
-                                        w.updateDraft(tagIds: selected);
-                                      }
-                                    },
-                            ),
-                            Expanded(child: save),
-                          ],
-                        )
-                      else
-                        save,
-                    ],
+                              RdIconButton(
+                                'file',
+                                label: l.rdPdf,
+                                onPressed: c.pickingPdf || c.active ? null : c.pickPdf,
+                              ),
+                              RdIconButton(
+                                'tag',
+                                label: l.rdTag,
+                                onPressed: locked || r.tags.loading
+                                    ? null
+                                    : () async {
+                                        final scope = w.scope;
+                                        final selected = await pickNoteTags(context, r.tags, w.draft.tagIds);
+                                        if (mounted && selected != null && scope == w.scope && identical(_runtime, r)) {
+                                          w.updateDraft(tagIds: selected);
+                                        }
+                                      },
+                              ),
+                              Expanded(child: save),
+                            ],
+                          )
+                        else
+                          save,
+                      ],
+                    ),
                   ),
                 ),
               ],
