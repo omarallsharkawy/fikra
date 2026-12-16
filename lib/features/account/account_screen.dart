@@ -399,7 +399,7 @@ class _PasswordStrength extends StatelessWidget {
         : n >= 8
         ? 2
         : 1;
-    final c = [context.rd.surface2, context.rd.red, context.rd.orange, const Color(0xff3fb868)][s];
+    final c = [context.rd.surface2, context.rd.red, context.rd.orange, context.rd.green][s];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 14,
