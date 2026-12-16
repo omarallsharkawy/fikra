@@ -11,6 +11,7 @@ import '../../core/theme/redesign_tokens.dart';
 import '../../core/widgets/redesign_widgets.dart';
 import '../../core/widgets/smart_input.dart';
 import '../../core/widgets/smart_text.dart';
+import '../../data/product/models.dart';
 import '../../l10n/localizations.dart';
 import '../workspace/product_widgets.dart';
 import '../workspace/tag_picker.dart';
@@ -72,6 +73,28 @@ class _ComposerState extends State<ProductComposerScreen> {
     super.dispose();
   }
 
+  Future<void> _pickTags(ProductRuntime r) async {
+    final w = r.workspace;
+    final scope = w.scope;
+    final selected = await pickNoteTags(context, r.tags, w.draft.tagIds);
+    if (mounted && selected != null && scope == w.scope && identical(_runtime, r)) {
+      w.updateDraft(tagIds: selected);
+    }
+  }
+
+  Future<void> _saveNote(ProductRuntime r) async {
+    final w = r.workspace, c = r.capture, l = context.l10n;
+    final scope = w.scope;
+    final saved = await w.save();
+    if (saved == null || !mounted || scope != w.scope || !identical(_runtime, r)) return;
+    c.clearAfterSave();
+    if (context.mounted) {
+      final messenger = ScaffoldMessenger.of(context);
+      context.go('/notes');
+      messenger.showSnackBar(SnackBar(content: SmartText(l.rdSaved), behavior: SnackBarBehavior.floating));
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ProductView(
     listenTo: (r) => [r.workspace, r.capture, r.tags],
@@ -93,39 +116,7 @@ class _ComposerState extends State<ProductComposerScreen> {
       final attemptProject = w.pendingAttempt?.projectId;
       final wrongProject = attemptProject != null && attemptProject != w.selectedProjectId;
       final problem = w.failure ?? w.attemptFailure;
-      final save = ValueListenableBuilder<bool>(
-        valueListenable: w.draftHasContentListenable,
-        builder: (context, hasContent, _) => RdButton(
-          w.pendingAttempt == null
-              ? l.rdSave
-              : keyboard
-              ? l.actionStripRetry
-              : l.productReconcileTheSameSaveAttempt,
-          key: const ValueKey('save-product-note'),
-          loading: w.busy,
-          onPressed:
-              c.active ||
-                  w.selected == null ||
-                  !w.draftsReady ||
-                  w.coolingDown ||
-                  wrongProject ||
-                  (w.pendingAttempt == null && !hasContent)
-              ? null
-              : () async {
-                  final scope = w.scope;
-                  final saved = await w.save();
-                  if (saved == null || !mounted || scope != w.scope || !identical(_runtime, r)) return;
-                  c.clearAfterSave();
-                  if (context.mounted) {
-                    final messenger = ScaffoldMessenger.of(context);
-                    context.go('/notes');
-                    messenger.showSnackBar(
-                      SnackBar(content: SmartText(l.rdSaved), behavior: SnackBarBehavior.floating),
-                    );
-                  }
-                },
-        ),
-      );
+
       return PopScope(
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) {
@@ -138,295 +129,33 @@ class _ComposerState extends State<ProductComposerScreen> {
           body: SafeArea(
             child: Column(
               children: [
-                if (!compact)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 10),
-                    child: Row(
-                      children: [
-                        RdIconButton(
-                          'x',
-                          key: const ValueKey('composer-close'),
-                          label: l.rdCancel,
-                          onPressed: () => _close(r),
-                        ),
-                        const Spacer(),
-                        ValueListenableBuilder<int>(
-                          valueListenable: w.draftListenable,
-                          builder: (context, _, _) => w.draft.titleVisible
-                              ? const SizedBox.shrink()
-                              : Semantics(
-                                  button: true,
-                                  child: InkWell(
-                                    onTap: locked ? null : () => w.updateDraft(titleVisible: true),
-                                    borderRadius: BorderRadius.circular(99),
-                                    child: SizedBox(height: 44, child: Center(child: RdChip(l.rdAddt))),
-                                  ),
-                                ),
-                        ),
-                      ],
-                    ),
-                  ),
+                if (!compact) _ComposerTopBar(runtime: r, locked: locked, onClose: () => _close(r)),
                 Expanded(
                   key: const ValueKey('capture-editor-viewport'),
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                    children: [
-                      if (w.loading && w.selected == null) const Center(child: CircularProgressIndicator()),
-                      if (problem != null) ProductFailureView(problem, onRetry: w.retryWorkspace),
-                      if (w.draftFailure) ...[
-                        RdText(l.rdDraftFailed, size: 13, color: context.rd.red),
-                        RdButton(
-                          l.actionStripRetry,
-                          primary: false,
-                          onPressed: w.draftsReady ? w.flushDraft : w.restoreDrafts,
-                        ),
-                      ],
-                      if (w.pendingAttempt != null) ...[
-                        RdText(l.productASaveAttemptIsUnresolvedRetryItsOriginal, size: 13, color: context.rd.muted),
-                        if (wrongProject && w.projects.any((project) => project.id == attemptProject))
-                          TextButton(
-                            onPressed: () => w.selectProject(attemptProject),
-                            child: SmartText(l.productReturnToThePendingAttemptSProject),
-                          ),
-                      ],
-                      if (w.canReviewFailedAttempt)
-                        TextButton(
-                          onPressed: () async {
-                            final scope = w.scope, attempt = w.pendingAttempt;
-                            final yes = await rdConfirm(
-                              context,
-                              title: l.productReviewFailedSave,
-                              message: l.productNewIntentionalSaveExplanation,
-                              confirm: l.productReviewFailedSave,
-                            );
-                            if (yes && context.mounted && scope == w.scope && identical(attempt, w.pendingAttempt)) {
-                              await w.reviewFailedAttempt();
-                            }
-                          },
-                          child: SmartText(l.productReviewFailedSave),
-                        ),
-                      ValueListenableBuilder<int>(
-                        valueListenable: w.draftListenable,
-                        builder: (context, _, _) => Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (w.draft.titleVisible)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 6),
-                                child: _DraftField(
-                                  key: ValueKey('capture-title-${w.selectedProjectId}'),
-                                  value: w.draft.title,
-                                  hint: l.rdTph,
-                                  title: true,
-                                  enabled: !locked,
-                                  onChanged: (v) => w.updateDraft(title: v, fromInput: true),
-                                ),
-                              ),
-                            _DraftField(
-                              key: ValueKey('capture-content-${w.selectedProjectId}'),
-                              value: w.draft.content,
-                              hint: l.rdCph,
-                              enabled: !locked,
-                              onChanged: (v) => w.updateDraft(content: v, fromInput: true),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (c.failure != null) ProductFailureView(c.failure!, onOpenSettings: openAppSettings),
-                      if (c.state == CaptureState.recording) ...[
-                        RdCard(
-                          ai: true,
-                          child: LayoutBuilder(
-                            builder: (context, constraints) {
-                              final status = Row(
-                                children: [
-                                  const _VoiceWave(),
-                                  const SizedBox(width: 8),
-                                  Expanded(child: RdText(l.rdLis, color: context.rd.purple)),
-                                ],
-                              );
-                              final stop = RdButton(l.rdStop, full: false, onPressed: () => _transcribe(r));
-                              return constraints.maxWidth < 420
-                                  ? Column(
-                                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                                      spacing: 8,
-                                      children: [status, stop],
-                                    )
-                                  : Row(
-                                      spacing: 8,
-                                      children: [
-                                        Expanded(child: status),
-                                        stop,
-                                      ],
-                                    );
-                            },
-                          ),
-                        ),
-                        RepaintBoundary(
-                          child: ValueListenableBuilder<Duration>(
-                            valueListenable: c.elapsedListenable,
-                            builder: (context, elapsed, _) => RdText(
-                              '${Fmt.duration(elapsed.inMilliseconds)} / 1:00',
-                              key: const ValueKey('recording-time'),
-                              size: 12,
-                              color: context.rd.muted,
-                            ),
-                          ),
-                        ),
-                      ],
-                      if (c.active && c.state != CaptureState.recording)
-                        const Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Center(child: CircularProgressIndicator()),
-                        ),
-                      if (c.state == CaptureState.recorded)
-                        RdButton(
-                          l.apiTranscribe,
-                          key: const ValueKey('transcribe-product-voice'),
-                          primary: false,
-                          onPressed: c.coolingDown || locked ? null : () => _transcribe(r),
-                        ),
-                      if (c.clip != null && !c.active)
-                        TextButton(onPressed: c.close, child: SmartText(l.productDiscardRecording)),
-                      ValueListenableBuilder<int>(
-                        valueListenable: w.draftListenable,
-                        builder: (context, _, _) {
-                          final selectedTags = [
-                            for (final tag in r.tags.tags)
-                              if (w.draft.tagIds.contains(tag.id)) tag,
-                          ];
-                          if (selectedTags.isEmpty) return const SizedBox.shrink();
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 8, bottom: 8),
-                            child: Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [for (final tag in selectedTags) RdChip(tag.label, small: true)],
-                            ),
-                          );
-                        },
-                      ),
-                      for (final pdf in c.localPdfs)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: RdText(pdf.name, size: 13),
-                          subtitle: RdText(l.rdOnDevice, size: 12, color: context.rd.muted),
-                          trailing: const RdIcon('file'),
-                          onTap: () => c.openPdf(pdf),
-                        ),
-                    ],
+                  child: _ComposerBody(
+                    runtime: r,
+                    locked: locked,
+                    wrongProject: wrongProject,
+                    attemptProject: attemptProject,
+                    problem: problem,
+                    onTranscribe: () => _transcribe(r),
                   ),
                 ),
-                if (!keyboard)
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border(top: BorderSide(color: context.rd.line)),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(16, 9, 16, 8),
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final tools = <Widget>[
-                            _CaptureTool(
-                              l.rdVoice,
-                              icon: 'mic',
-                              key: const ValueKey('record-product-voice'),
-                              onPressed: locked || c.active || c.pickingPdf ? null : c.start,
-                            ),
-                            _CaptureTool(l.rdPdf, icon: 'file', onPressed: c.pickingPdf || c.active ? null : c.pickPdf),
-                            _CaptureTool(
-                              l.rdTag,
-                              icon: 'tag',
-                              onPressed: locked || r.tags.loading
-                                  ? null
-                                  : () async {
-                                      final scope = w.scope;
-                                      final selected = await pickNoteTags(context, r.tags, w.draft.tagIds);
-                                      if (mounted && selected != null && scope == w.scope && identical(_runtime, r)) {
-                                        w.updateDraft(tagIds: selected);
-                                      }
-                                    },
-                            ),
-                          ];
-                          final count = ValueListenableBuilder<int>(
-                            valueListenable: w.draftLengthListenable,
-                            builder: (context, length, _) =>
-                                RdText(Fmt.number(l, length), size: 12, color: context.rd.muted),
-                          );
-                          return MediaQuery.textScalerOf(context).scale(13) > 18 || constraints.maxWidth < 288
-                              ? Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [...tools, count],
-                                )
-                              : Row(spacing: 8, children: [...tools, const Spacer(), count]);
-                        },
-                      ),
-                    ),
-                  ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: keyboard ? Border(top: BorderSide(color: context.rd.line)) : null,
-                  ),
-                  child: Padding(
-                    padding: EdgeInsetsDirectional.fromSTEB(16, keyboard ? 8 : 0, 16, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (!keyboard)
-                          ValueListenableBuilder<bool>(
-                            valueListenable: w.draftHasContentListenable,
-                            builder: (context, hasContent, _) => hasContent
-                                ? const SizedBox.shrink()
-                                : Padding(
-                                    padding: const EdgeInsets.only(bottom: 6),
-                                    child: RdText(l.rdSh, size: 13, color: context.rd.muted),
-                                  ),
-                          ),
-                        if (keyboard)
-                          Row(
-                            spacing: 4,
-                            children: [
-                              if (compact)
-                                RdIconButton(
-                                  'x',
-                                  key: const ValueKey('composer-close'),
-                                  label: l.rdCancel,
-                                  onPressed: () => _close(r),
-                                ),
-                              RdIconButton(
-                                'mic',
-                                label: l.rdVoice,
-                                onPressed: locked || c.active || c.pickingPdf ? null : c.start,
-                              ),
-                              RdIconButton(
-                                'file',
-                                label: l.rdPdf,
-                                onPressed: c.pickingPdf || c.active ? null : c.pickPdf,
-                              ),
-                              RdIconButton(
-                                'tag',
-                                label: l.rdTag,
-                                onPressed: locked || r.tags.loading
-                                    ? null
-                                    : () async {
-                                        final scope = w.scope;
-                                        final selected = await pickNoteTags(context, r.tags, w.draft.tagIds);
-                                        if (mounted && selected != null && scope == w.scope && identical(_runtime, r)) {
-                                          w.updateDraft(tagIds: selected);
-                                        }
-                                      },
-                              ),
-                              Expanded(child: save),
-                            ],
-                          )
-                        else
-                          save,
-                      ],
-                    ),
-                  ),
+                if (!keyboard) _ComposerToolStrip(runtime: r, locked: locked, onPickTags: () => _pickTags(r)),
+                _ComposerSaveBar(
+                  runtime: r,
+                  locked: locked,
+                  keyboard: keyboard,
+                  compact: compact,
+                  wrongProject: wrongProject,
+                  onClose: () => _close(r),
+                  onPickTags: () => _pickTags(r),
+                  onSave: () => _saveNote(r),
+                  saveLabel: w.pendingAttempt == null
+                      ? l.rdSave
+                      : keyboard
+                      ? l.actionStripRetry
+                      : l.productReconcileTheSameSaveAttempt,
                 ),
               ],
             ),
@@ -435,6 +164,318 @@ class _ComposerState extends State<ProductComposerScreen> {
       );
     },
   );
+}
+
+class _ComposerTopBar extends StatelessWidget {
+  const _ComposerTopBar({required this.runtime, required this.locked, required this.onClose});
+  final ProductRuntime runtime;
+  final bool locked;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = runtime.workspace, l = context.l10n;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 10),
+      child: Row(
+        children: [
+          RdIconButton('x', key: const ValueKey('composer-close'), label: l.rdCancel, onPressed: onClose),
+          const Spacer(),
+          ValueListenableBuilder<int>(
+            valueListenable: w.draftListenable,
+            builder: (context, _, _) => w.draft.titleVisible
+                ? const SizedBox.shrink()
+                : Semantics(
+                    button: true,
+                    child: InkWell(
+                      onTap: locked ? null : () => w.updateDraft(titleVisible: true),
+                      borderRadius: BorderRadius.circular(99),
+                      child: SizedBox(height: 44, child: Center(child: RdChip(l.rdAddt))),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ComposerBody extends StatelessWidget {
+  const _ComposerBody({
+    required this.runtime,
+    required this.locked,
+    required this.wrongProject,
+    required this.attemptProject,
+    required this.problem,
+    required this.onTranscribe,
+  });
+  final ProductRuntime runtime;
+  final bool locked, wrongProject;
+  final String? attemptProject;
+  final ProductFailure? problem;
+  final VoidCallback onTranscribe;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = runtime.workspace, c = runtime.capture, l = context.l10n;
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      children: [
+        if (w.loading && w.selected == null) const Center(child: CircularProgressIndicator()),
+        if (problem != null) ProductFailureView(problem!, onRetry: w.retryWorkspace),
+        if (w.draftFailure) ...[
+          RdText(l.rdDraftFailed, size: 13, color: context.rd.red),
+          RdButton(l.actionStripRetry, primary: false, onPressed: w.draftsReady ? w.flushDraft : w.restoreDrafts),
+        ],
+        if (w.pendingAttempt != null) ...[
+          RdText(l.productASaveAttemptIsUnresolvedRetryItsOriginal, size: 13, color: context.rd.muted),
+          if (wrongProject && attemptProject != null && w.projects.any((project) => project.id == attemptProject))
+            TextButton(
+              onPressed: () => w.selectProject(attemptProject!),
+              child: SmartText(l.productReturnToThePendingAttemptSProject),
+            ),
+        ],
+        if (w.canReviewFailedAttempt)
+          TextButton(
+            onPressed: () async {
+              final scope = w.scope, attempt = w.pendingAttempt;
+              final yes = await rdConfirm(
+                context,
+                title: l.productReviewFailedSave,
+                message: l.productNewIntentionalSaveExplanation,
+                confirm: l.productReviewFailedSave,
+              );
+              if (yes && context.mounted && scope == w.scope && identical(attempt, w.pendingAttempt)) {
+                await w.reviewFailedAttempt();
+              }
+            },
+            child: SmartText(l.productReviewFailedSave),
+          ),
+        ValueListenableBuilder<int>(
+          valueListenable: w.draftListenable,
+          builder: (context, _, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (w.draft.titleVisible)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: _DraftField(
+                    key: ValueKey('capture-title-${w.selectedProjectId}'),
+                    value: w.draft.title,
+                    hint: l.rdTph,
+                    title: true,
+                    enabled: !locked,
+                    onChanged: (v) => w.updateDraft(title: v, fromInput: true),
+                  ),
+                ),
+              _DraftField(
+                key: ValueKey('capture-content-${w.selectedProjectId}'),
+                value: w.draft.content,
+                hint: l.rdCph,
+                enabled: !locked,
+                onChanged: (v) => w.updateDraft(content: v, fromInput: true),
+              ),
+            ],
+          ),
+        ),
+        if (c.failure != null) ProductFailureView(c.failure!, onOpenSettings: openAppSettings),
+        if (c.state == CaptureState.recording) _ComposerRecordingCard(capture: c, onStop: onTranscribe),
+        if (c.active && c.state != CaptureState.recording)
+          const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
+        if (c.state == CaptureState.recorded)
+          RdButton(
+            l.apiTranscribe,
+            key: const ValueKey('transcribe-product-voice'),
+            primary: false,
+            onPressed: c.coolingDown || locked ? null : onTranscribe,
+          ),
+        if (c.clip != null && !c.active) TextButton(onPressed: c.close, child: SmartText(l.productDiscardRecording)),
+        ValueListenableBuilder<int>(
+          valueListenable: w.draftListenable,
+          builder: (context, _, _) {
+            final selectedTags = [for (final tag in runtime.tags.tags) if (w.draft.tagIds.contains(tag.id)) tag];
+            if (selectedTags.isEmpty) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 8),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [for (final tag in selectedTags) RdChip(tag.label, small: true)],
+              ),
+            );
+          },
+        ),
+        for (final pdf in c.localPdfs)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: RdText(pdf.name, size: 13),
+            subtitle: RdText(l.rdOnDevice, size: 12, color: context.rd.muted),
+            trailing: const RdIcon('file'),
+            onTap: () => c.openPdf(pdf),
+          ),
+      ],
+    );
+  }
+}
+
+class _ComposerRecordingCard extends StatelessWidget {
+  const _ComposerRecordingCard({required this.capture, required this.onStop});
+  final CaptureController capture;
+  final VoidCallback onStop;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RdCard(
+          ai: true,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final status = Row(
+                children: [
+                  const _VoiceWave(),
+                  const SizedBox(width: 8),
+                  Expanded(child: RdText(l.rdLis, color: context.rd.purple)),
+                ],
+              );
+              final stop = RdButton(l.rdStop, full: false, onPressed: onStop);
+              return constraints.maxWidth < 420
+                  ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [status, stop])
+                  : Row(spacing: 8, children: [Expanded(child: status), stop]);
+            },
+          ),
+        ),
+        RepaintBoundary(
+          child: ValueListenableBuilder<Duration>(
+            valueListenable: capture.elapsedListenable,
+            builder: (context, elapsed, _) => RdText(
+              '${Fmt.duration(elapsed.inMilliseconds)} / 1:00',
+              key: const ValueKey('recording-time'),
+              size: 12,
+              color: context.rd.muted,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ComposerToolStrip extends StatelessWidget {
+  const _ComposerToolStrip({required this.runtime, required this.locked, required this.onPickTags});
+  final ProductRuntime runtime;
+  final bool locked;
+  final VoidCallback onPickTags;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = runtime.workspace, c = runtime.capture, l = context.l10n;
+    return DecoratedBox(
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: context.rd.line))),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 9, 16, 8),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final tools = <Widget>[
+              _CaptureTool(
+                l.rdVoice,
+                icon: 'mic',
+                key: const ValueKey('record-product-voice'),
+                onPressed: locked || c.active || c.pickingPdf ? null : c.start,
+              ),
+              _CaptureTool(l.rdPdf, icon: 'file', onPressed: c.pickingPdf || c.active ? null : c.pickPdf),
+              _CaptureTool(l.rdTag, icon: 'tag', onPressed: locked || runtime.tags.loading ? null : onPickTags),
+            ];
+            final count = ValueListenableBuilder<int>(
+              valueListenable: w.draftLengthListenable,
+              builder: (context, length, _) => RdText(Fmt.number(l, length), size: 12, color: context.rd.muted),
+            );
+            return MediaQuery.textScalerOf(context).scale(13) > 18 || constraints.maxWidth < 288
+                ? Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [...tools, count])
+                : Row(spacing: 8, children: [...tools, const Spacer(), count]);
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _ComposerSaveBar extends StatelessWidget {
+  const _ComposerSaveBar({
+    required this.runtime,
+    required this.locked,
+    required this.keyboard,
+    required this.compact,
+    required this.wrongProject,
+    required this.saveLabel,
+    required this.onClose,
+    required this.onPickTags,
+    required this.onSave,
+  });
+  final ProductRuntime runtime;
+  final bool locked, keyboard, compact, wrongProject;
+  final String saveLabel;
+  final VoidCallback onClose, onPickTags, onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = runtime.workspace, c = runtime.capture, l = context.l10n;
+    final save = ValueListenableBuilder<bool>(
+      valueListenable: w.draftHasContentListenable,
+      builder: (context, hasContent, _) => RdButton(
+        saveLabel,
+        key: const ValueKey('save-product-note'),
+        loading: w.busy,
+        onPressed:
+            c.active ||
+                w.selected == null ||
+                !w.draftsReady ||
+                w.coolingDown ||
+                wrongProject ||
+                (w.pendingAttempt == null && !hasContent)
+            ? null
+            : onSave,
+      ),
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(border: keyboard ? Border(top: BorderSide(color: context.rd.line)) : null),
+      child: Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(16, keyboard ? 8 : 0, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!keyboard)
+              ValueListenableBuilder<bool>(
+                valueListenable: w.draftHasContentListenable,
+                builder: (context, hasContent, _) => hasContent
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: RdText(l.rdSh, size: 13, color: context.rd.muted),
+                      ),
+              ),
+            if (keyboard)
+              Row(
+                spacing: 4,
+                children: [
+                  if (compact)
+                    RdIconButton('x', key: const ValueKey('composer-close'), label: l.rdCancel, onPressed: onClose),
+                  RdIconButton('mic', label: l.rdVoice, onPressed: locked || c.active || c.pickingPdf ? null : c.start),
+                  RdIconButton('file', label: l.rdPdf, onPressed: c.pickingPdf || c.active ? null : c.pickPdf),
+                  RdIconButton('tag', label: l.rdTag, onPressed: locked || runtime.tags.loading ? null : onPickTags),
+                  Expanded(child: save),
+                ],
+              )
+            else
+              save,
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _CaptureTool extends StatelessWidget {
