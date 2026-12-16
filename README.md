@@ -1,124 +1,155 @@
-# فِكرة (FIKRA)
+# فِكرة — FIKRAH
 
-اكتب. اربط. اسأل. تطبيق نوتس بالذكاء الاصطناعي: بيربط أفكارك ببعض، وبيجاوبك من نوتسك وبيقولك المصدر.
+**Write it. Link it. Ask it.**  
+*اكتب. اربط. اسأل.*
 
-ده تطبيق الأندرويد (Flutter). الباك إند (FastAPI + AI) في ريبو لوحده.
+FIKRAH is an AI-powered personal knowledge and note-taking mobile application built with **Flutter**. Capture notes by typing or voice, automatically extract key concepts and semantic links into an interactive Knowledge Map, refine drafts with AI suggestions, and ask questions across your notes with cited sources.
 
-## Current development phase
+> **Architecture Note:** This repository contains the **Flutter mobile application** (`Android` & `iOS`). The FastAPI + AI backend (PostgreSQL, Redis, Qdrant, LLM workers) lives in a separate backend repository owned by the backend team.
 
-The default `flutter run` opens the mobile product UI connected directly to the agreed FIKRAH HTTPS API. Account OTP, session storage/refresh, projects, notes, polling, search, graph, chat and audio transcription use native repositories. Existing local notes and files remain separate without migration. See [connection and contracts](docs/features/mobile-api-integration/connection-and-contracts.md) for the deployed schema, configuration and remaining live-validation requirements.
+---
 
-- [Behavior audit](docs/phases/backend-alignment/behavior-audit.md)
-- [User-story capability map](docs/features/backend-aligned-journeys/story-capability-map.md)
-- [Implementation, fixture limits, connection checklist and walkthrough](docs/features/backend-aligned-journeys/implementation.md)
-- [Validation record](docs/phases/backend-alignment/validation-results.md)
-- [Reviewed backend handbook](https://github.com/theg4br/fikrah/blob/dev/docs/mobile/README.md)
+## Screenshots
 
-Use `flutter run --dart-define=FIKRA_MODE=development` for explicit volatile fixtures, or `FIKRA_MODE=demo` for the preserved local-first app described below. Override the connected HTTPS origin with `FIKRA_API_URL`. Appearance and language preferences are shared; connected, fixture and legacy note data remain separate.
+### Light Mode (English)
+| Welcome | Home Notes | Composer | Knowledge Map | AI Ask | Profile & Me |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| ![Welcome](docs/features/html-ui-redesign/visual-evidence/after/landing-en-light.png) | ![Home](docs/features/html-ui-redesign/visual-evidence/after/home-en-light.png) | ![Capture](docs/features/html-ui-redesign/visual-evidence/after/capture-filled-en-light.png) | ![Map](docs/features/html-ui-redesign/visual-evidence/after/map-en-light.png) | ![Ask](docs/features/html-ui-redesign/visual-evidence/after/ask-answered-en-light.png) | ![Me](docs/features/html-ui-redesign/visual-evidence/after/me-en-light.png) |
 
-## Legacy local demo reference
+### Dark Mode (Arabic RTL)
+| الرئيسية | تفاصيل النوت | الخريطة | اسأل الذكاء الاصطناعي | أنا والإعدادات |
+| :---: | :---: | :---: | :---: | :---: |
+| ![Home AR Dark](docs/features/html-ui-redesign/visual-evidence/after/home-ar-dark.png) | ![Detail AR Dark](docs/features/html-ui-redesign/visual-evidence/after/note-detail-ar-dark.png) | ![Map AR Dark](docs/features/html-ui-redesign/visual-evidence/after/map-ar-dark.png) | ![Ask AR Dark](docs/features/html-ui-redesign/visual-evidence/after/ask-answered-ar-dark.png) | ![Me AR Dark](docs/features/html-ui-redesign/visual-evidence/after/me-ar-dark.png) |
 
-The remaining local storage/attachment/transcription documentation describes explicit legacy demo mode, not the new default product contract.
+---
 
-## النسخة الحالية: تجريبية
-- كل حاجة offline على الموبايل: داتابيز SQLite (drift)، والملفات في مساحة التطبيق الخاصة.
-- الذكاء الاصطناعي تجريبي (`DemoAiService`). ده المسار المحلي القديم؛ المسار الجديد وواجهات الربط موضحين في دليل التنفيذ أعلاه.
-- الصوت والـPDF والصور بيفضلوا على الموبايل، ومش بيتحللوا. النص المكتوب بس هو اللي بيتحلل.
-- الباك أب مقفول (`allowBackup=false` + data extraction rules)، عشان البيانات متخرجش من الموبايل.
-- فاتح وغامق: الألوان في `FikraPalette` (`lib/core/theme/tokens.dart`) وبتتقري بـ`context.colors` و`context.text`، مفيش ألوان ثابتة في الشاشات. الاختيار من شاشة الإعدادات (الترس في الهيدر) وبيتحفظ في جدول Settings.
+## Release APK
 
-## المتطلبات (المجرّبة)
-- Flutter 3.47.5 (stable)، Dart 3.13.
-- Android SDK فيه **platform 37** (`compileSdk = 37`، عشان `permission_handler` 13 محتاجه). الـtargetSdk هو الافتراضي بتاع Flutter.
-- Java 17.
+Pre-built split-ABI Android release APKs (`arm64-v8a`, `armeabi-v7a`, `x86_64`) with SHA-256 checksums are published automatically via GitHub Actions on the **[GitHub Releases](https://github.com/omarallsharkawy/fikra/releases)** page.
 
-## التشغيل
+- Most modern Android phones: `fikrah-<tag>-arm64-v8a.apk`
+- Older 32-bit Android phones: `fikrah-<tag>-armeabi-v7a.apk`
+
+---
+
+## State Management Architecture (`flutter_riverpod`)
+
+FIKRAH uses **`flutter_riverpod`** (`ProviderScope` at the app root in `lib/main.dart`) because it provides compile-time safe dependency injection, clean lifecycle disposal (`ref.onDispose`), granular rebuilds, and effortless test overrides without `BuildContext` coupling.
+
+### How State Flows in FIKRAH
+```
+UI (ConsumerWidget / ConsumerStatefulWidget)
+   │  ref.watch(...) / ref.read(...)
+   ▼
+Riverpod Providers (lib/app/providers.dart, product_runtime.dart, product_state_providers.dart)
+   ├── Provider          → ApiClient (Dio), AuthRepository, KnowledgeRepository, GoRouter, ProductRuntime
+   ├── NotifierProvider  → notesTagFilterProvider (active tag filter), notesPageLimitProvider (scroll pagination)
+   ├── FutureProvider    → productStartupMaintenanceProvider (async temp-file sweep)
+   └── StreamProvider    → appThemeProvider, appLanguageProvider, lastSearchQueryProvider (SharedPreferences)
+   │
+   ▼
+Data & Service Layer (lib/data/product/)
+   ├── DioApiTransport + ApiClient (package:dio + CancelToken + DioException mapping)
+   ├── ApiAuthRepository / ApiKnowledgeRepository (JSON models with factory Model.fromJson)
+   ├── ProductPreferencesStore (package:shared_preferences — theme, language, last search)
+   └── SecureSessionVault (flutter_secure_storage — encrypted access/refresh token pair)
+```
+
+- **Business logic stays completely out of widgets:** Screens never invoke `Dio` directly; they read repositories and controllers exposed through Riverpod providers.
+- **When `StatelessWidget` vs `StatefulWidget` vs `ConsumerWidget` is used:**
+  - `StatelessWidget`: pure presentational components (`RdButton`, `RdCard`, `RdLogo`, `ProductIdeaCard`, `_MeStatsGrid`).
+  - `StatefulWidget`: local UI-only ephemeral state or controllers that require `dispose()` (`_ProjectNameSheet` with `GlobalKey<FormState>`, `RedesignAuthField` with `TextEditingController`).
+  - `ConsumerWidget` / `ConsumerStatefulWidget`: screens and shells observing Riverpod state (`FikraApp`, `AppShell`, `ProductNotesScreen`, `ProductMeScreen`).
+
+---
+
+## Packages Used
+
+| Package | Purpose |
+| :--- | :--- |
+| `flutter_riverpod` | State management & dependency injection (`Provider`, `NotifierProvider`, `FutureProvider`, `StreamProvider`) |
+| `go_router` | Declarative navigation, parameterized routes (`/note/:id`), shell tabs, and `redirect` auth route guard |
+| `dio` | HTTP networking (`DioApiTransport`), request cancellation (`CancelToken`), SSE streaming, and typed `DioException` handling |
+| `shared_preferences` | Persistent local storage for theme, app language, and last search query across app restarts |
+| `flutter_secure_storage` | Encrypted storage for auth access/refresh tokens (with device-only iOS Keychain accessibility) |
+| `google_sign_in` | Native Android Google Sign-In ID-token exchange with `POST /v1/auth/google` |
+| `flutter_localizations` & `intl` | Full Arabic (RTL) and English (LTR) localization via `.arb` files |
+| `record` & `just_audio` | Voice note recording and playback |
+| `file_picker`, `pdfrx`, `open_filex` | Local PDF attachment picking and viewing |
+| `permission_handler` | Runtime microphone permission handling |
+| `drift` & `drift_flutter` | Local SQLite database (preserved for offline `FIKRA_MODE=demo` mode) |
+| `whisper_ggml` & `crypto` | Optional on-device Whisper transcription with SHA-256 verified model downloads |
+
+---
+
+## Core Requirements & Code Quality Mapping
+
+| Requirement | Implementation in FIKRAH |
+| :--- | :--- |
+| **Navigation & Route Guard (`go_router`)** | `lib/app/product_router.dart` — 9+ screens, path parameter passing (`/note/:id`), `StatefulShellRoute`, and `redirect` guard blocking `/notes` until authenticated |
+| **Responsive Layouts** | `Row`, `Column`, `Stack`, `ListView.builder` (`project_controls.dart`), `SliverList.builder` (`notes_screen.dart`, `conversation_screen.dart`), `GridView.builder` (`redesign_me_screen.dart`), tested across 360dp narrow screens and 2x–3x text scale |
+| **State Management (`flutter_riverpod`)** | `lib/app/providers.dart`, `lib/app/product_runtime.dart`, `lib/app/product_state_providers.dart` |
+| **Forms & Validation** | `Form`, `TextFormField`, `GlobalKey<FormState>` with localized validators in `lib/features/account/account_screen.dart`, `redesign_auth_field.dart`, `smart_input.dart`, and `project_controls.dart` |
+| **Networking (`dio`)** | `DioApiTransport` + `ApiClient.fromDioException` in `lib/data/product/api/api_client.dart`, `factory Model.fromJson` in `lib/data/product/models.dart`, loading/error/empty states + Retry buttons + scroll pagination |
+| **Local Storage (`shared_preferences`)** | `ProductPreferencesStore` in `lib/data/product/product_preferences.dart` persisting theme, language, and last search |
+| **Theming (`ThemeData`)** | `buildProductTheme` (`lib/core/theme/product_theme.dart`) + `RdColors` `ThemeExtension` (`lib/core/theme/redesign_tokens.dart`) — zero hardcoded hex colors outside `lib/core/theme/` |
+| **Local Assets (`Image.asset`)** | Registered in `pubspec.yaml` (`assets/icons/fikrah-icon-*.png`) and rendered in `RdLogo` (`lib/core/widgets/redesign_widgets.dart`) |
+| **Bonus Features** | AI Streaming Chat with citations, Dark/Light/System theme switching, Arabic/English RTL+LTR localization, Pull-to-refresh (`RefreshIndicator`), Custom fonts (`Inter` + `IBMPlexSansArabic`), 330+ unit/widget tests, Clean Architecture |
+
+---
+
+## Folder Structure
+
+```text
+lib/
+├── main.dart                         # App entry point + ProviderScope
+├── app/
+│   ├── app.dart                      # MaterialApp.router, ThemeMode, Locale
+│   ├── product_router.dart           # GoRouter routes, /note/:id, redirect guard
+│   ├── product_runtime.dart          # Product repositories & controllers wiring
+│   ├── product_state_providers.dart  # Riverpod NotifierProviders & StreamProviders
+│   ├── providers.dart                # Root Riverpod providers (theme, language, settings)
+│   └── shell.dart                    # StatefulShellRoute container & bottom nav visibility
+├── core/
+│   ├── theme/                        # ThemeData, RdColors ThemeExtension, typography
+│   ├── widgets/                      # Reusable UI primitives (RdButton, RdCard, RdLogo, SmartInput)
+│   └── motion/                       # Lightweight animation helpers
+├── data/
+│   └── product/
+│       ├── api/                      # DioApiTransport, ApiClient, ApiAuthRepository, ApiKnowledgeRepository
+│       ├── models.dart               # Domain models with factory Model.fromJson(...)
+│       ├── product_preferences.dart  # SharedPreferences store (theme, language, last search)
+│       └── secure_session_vault.dart # Encrypted token vault
+├── features/
+│   ├── account/                      # Welcome, Sign Up/Log In Form, OTP, Google Sign-In, Me/Settings
+│   ├── workspace/                    # Notes list + pagination, Note detail, Knowledge Graph, Projects
+│   ├── capture/                      # Note & voice composer
+│   └── conversation/                 # AI Ask streaming chat + conversation history
+└── l10n/                             # Arabic (app_ar.arb) & English (app_en.arb) localizations
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+- Flutter 3.47.5 (stable) / Dart 3.13+
+- Android SDK with `compileSdk = 37` and Java 17/21
+
+### Run & Test
 ```bash
 flutter pub get
-flutter run                     # connected native mobile client
-flutter run --dart-define=FIKRA_MODE=demo  # preserved local-first demo
-flutter analyze                 # لازم يطلع "No issues found!"
-flutter test                    # كل التيستات
+flutter run                                    # Connected product app (default HTTPS API)
+flutter run --dart-define=FIKRA_MODE=development  # Local fixture preview (no network needed)
+flutter analyze --no-pub                       # Must report: No issues found!
+flutter test --no-pub test/product/ test/rtl/  # Full product + RTL test suites
 ```
-APK للتجربة (ملف لكل معالج):
+
+### Build Release APKs
 ```bash
 flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/debug-info
 ```
-الناتج في `build/app/outputs/flutter-apk/`. معظم الموبايلات: `app-arm64-v8a-release.apk`.
 
-لو غيّرت `lib/data/local/database.dart`:
-```bash
-dart run build_runner build -d
-```
-
-## الهيكل
-```
-lib/
-  main.dart                  تهيئة + ProviderScope
-  app/                       الـwiring: providers, router, shell (التابات), app_config (demo/connected)
-  core/                      مشترك ومش مربوط بشاشة: theme/tokens, motion (springs), widgets, format
-  data/
-    local/database.dart      الجداول (drift) + extensions على Note
-    repositories.dart        المشاريع والنوتس والنقل والشات
-    links_repository.dart    روابط المستخدم واقتراحات التحليل
-    groups_repository.dart   مجموعات النوتس المحلية
-    ai/                      AiService (interface) + النسخة التجريبية
-    processing/              NoteProcessor: طابور التحليل بعد الحفظ
-    files/                   AttachmentStore وفتح الملفات: الصوت والـPDF والصور على الموبايل
-    demo/                    المشروع التجريبي
-  features/<screen>/         شاشة في كل فولدر؛ features/shared فيه helpers للعرض
-```
-
-## النوت بتمشي إزاي
-```
-Add screen
-  → AttachmentStore.persist (لو فيه ملف)
-  → NotesRepository.create          الحالة: processing (النوت اتحفظت خلاص)
-  → NoteProcessor.process           طابور، واحدة ورا التانية، timeout 90 ثانية
-      → AiService.analyze
-      → NotesRepository.applyInsights   الحالة: ready، أو failed لو حصل خطأ
-  → drift streams → providers → الشاشات بتتحدث لوحدها
-```
-- النص الأصلي عمره ما بيتمسح. التعديل أو الصياغة المعتمدة بيتحفظوا في `editedText`.
-- الشاشات بتقرا بيانات المشروع المختار من `selectedNotesProvider` وأخواتها. شاشة تفاصيل النوت بتقرا بـ`note.projectId` (`notesOfProjectProvider(id)`).
-
-## التيستات
-- `test/repositories_test.dart`: الداتابيز والطابور. بيستخدم fake `AiService` اسمه `_ScriptedAi`.
-- `test/app_flow_test.dart`: التطبيق كامل على داتابيز in-memory، بـ`fikraTest` و`pumpUntil` و`pumpFuture` من `test/support/app_harness.dart`.
-- لقطات شاشة لمراجعة التصميم (مش بتشتغل مع `flutter test` العادي):
-  ```bash
-  flutter test test/screenshots --run-skipped -t screenshots    # → build/screenshots/{ar,en}/{dark,light}/*.png
-  ```
-- الـoverrides: `databaseProvider` (داتابيز in-memory) و`attachmentStoreProvider` و`fileOpenerProvider` (fakes).
-
-## التصميم
-لوحات Figma والـtokens وقواعد الـRTL في [design/README.md](design/README.md).
-
-## قبل الربط والـrelease
-[docs/before-backend-and-release.md](docs/before-backend-and-release.md)
-
-## Languages
-
-The UI supports Arabic (RTL) and English (LTR). Settings → Language offers System, العربية, and English. System uses English for an English device and Arabic for every other device language. The preference persists and applies immediately; saved notes, topics, groups and answers keep their original language.
-
-To add or change copy, edit the same key in `lib/l10n/app_ar.arb` (the template) and `app_en.arb`, using the approved wording in `docs/plans/copy-glossary.md`. Add typed placeholder metadata and ICU plural branches when needed, then run `flutter gen-l10n`. Generated `app_localizations*.dart` files live in `lib/l10n` and are checked in; do not edit them by hand. Widgets read `context.l10n` from `lib/l10n/localizations.dart`; code without a context receives the resolved locale and calls `lookupAppLocalizations(locale)`. Demo topic/group labels use `lib/l10n/demo_vocabulary.json`, following the glossary's separate vocabulary tables.
-
-Run `flutter analyze`, `flutter test`, and the screenshot command above after a copy change. Screenshots cover both languages and themes with fixed sample timestamps.
-
-## Attachments
-
-PDFs open inside FIKRA from the note’s PDF row (`/note/:id/pdf/:attachmentId`). The route resolves the selected attachment from the saved note’s attachment table, never a query parameter. Every part of a note card opens its note. Photos continue to open in another app.
-
-The viewer uses pinned `pdfrx` 2.12.0 (PDFium), continuous vertical scrolling, pinch and double-tap zoom, and the existing localized page indicator. Pages retain their document colors on the themed backdrop; app controls follow Arabic RTL or English LTR. Its open-in-another-app action uses the existing `fileOpenerProvider`, including when loading fails. Missing, unreadable, corrupt and absent PDF attachments show `pdfLoadFailed` with retry. Password-protected PDFs show `pdfPasswordProtected`, retain opening in another app, and omit retry; no password prompt is shown.
-
-Documents stay local: no upload, indexing, or AI analysis. The loader opens the file by path without a full-file Dart byte buffer; PDFium performs native work on a background worker. Progressive page loading and lazy rendering keep work near the viewport, with a 32 MiB rendering-image cache target (not a total-process memory limit). Source inspection confirmed `FPDF_LoadDocument` runs on the library background worker and rendering uses viewport caches. A Linux native smoke check opened a synthetic 200-page, 52,517,035-byte PDF in 26 ms with only one page initially loaded, rendered its first page by 37 ms and its last page by 90 ms while the Dart event loop kept ticking. These are desktop smoke measurements, not Android frame-time or peak-memory guarantees; real-device large-file and gesture checks are still needed.
-
-`pdfDocumentLoaderProvider` is injectable for widget tests. `test/pdf_viewer_test.dart` covers failure and lifetime behavior; app-flow tests cover navigation, external opening and unchanged photo behavior. The screenshot suite writes `20_pdf_failure.png` in both languages and themes. Loaded PDF screenshots are not part of this widget suite because it does not initialize native PDFium; verify native rendering on a phone.
-
-The release split arm64 APK measured 29,140,552 bytes after this feature (baseline 21,601,841; +7,538,711 bytes, +34.9%). The regenerated merged release manifest adds no permissions and keeps minSdk 24 / targetSdk 36.
-
-Each note can contain several PDFs, recordings and photos. Add or remove individual files on the edit screen, then Save changes; leaving without saving preserves the saved files. Files are stored locally in the attachment table (retained in schema v6), and cards show per-kind counts. Only typed text is analyzed.
-
-File-only notes use the first file’s title: PDF name without its extension, “Voice recording”, or the photo title in the current language. Editing cannot save a note without body text or files. Untouched auto-titles follow a removed first file; typed titles are preserved. Add and Edit share microphone ownership, and recording stops current playback first.
-
-Schema v6 adds on-device user links, rejected-pair tombstones, two-level note groups and atomic moves between projects. This phase exposes data APIs only; screens and `AiService` are unchanged.
+### Team Documentation
+- [6-Part Team Architecture & Study Guide (Arabic)](docs/team/TEAM_GUIDE_6_PARTS.md)
+- [Practical Evaluation Q&A Cheatsheet](docs/team/PRACTICAL_QA_CHEATSHEET.md)

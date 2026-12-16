@@ -101,15 +101,7 @@ class ApiKnowledgeRepository implements KnowledgeRepository, FavoriteNotesReposi
 
   @override
   Future<List<NoteSearchResult>> search(String a, String p, String query) =>
-      _list('POST', '/v1/projects/${_id(p)}/search', a, (v) {
-        final x = object(v);
-        return NoteSearchResult(
-          noteId: x['note_id'],
-          title: x['title'],
-          content: x['content'],
-          score: (x['score'] as num).toDouble(),
-        );
-      }, json: {'query': query});
+      _list('POST', '/v1/projects/${_id(p)}/search', a, (v) => NoteSearchResult.fromJson(object(v)), json: {'query': query});
   @override
   Future<KnowledgeGraph> graph(String a, String p) =>
       _one('GET', '/v1/projects/${_id(p)}/knowledge-graph', a, graphFromJson);
@@ -123,10 +115,8 @@ class ApiKnowledgeRepository implements KnowledgeRepository, FavoriteNotesReposi
   Future<Conversation> createConversation(String a, String p) =>
       _one('POST', '/v1/projects/${_id(p)}/conversations', a, conversationFromJson, json: const <String, Object?>{});
   @override
-  Future<ConversationHistory> history(String a, String id) => _one('GET', '/v1/conversations/${_id(id)}', a, (v) {
-    final x = object(v);
-    return ConversationHistory(conversationFromJson(x), [for (final m in x['messages'] as List) messageFromJson(m)]);
-  });
+  Future<ConversationHistory> history(String a, String id) =>
+      _one('GET', '/v1/conversations/${_id(id)}', a, (v) => ConversationHistory.fromJson(object(v)));
   @override
   Future<void> deleteConversation(String a, String id) async {
     await api.request('DELETE', '/v1/conversations/${_id(id)}', accountId: a);

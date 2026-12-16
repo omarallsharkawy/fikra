@@ -60,21 +60,13 @@ class RdLogo extends StatelessWidget {
   const RdLogo({super.key});
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: Container(
-      width: 34,
-      height: 34,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: context.rd.lime, borderRadius: BorderRadius.circular(10)),
-      child: Text(
-        'f.',
-        textDirection: TextDirection.ltr,
-        style: TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          height: 1.6,
-          color: context.rd.onLime,
-        ),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: Image.asset(
+        context.rd.dark ? 'assets/icons/fikrah-icon-dark-mode.png' : 'assets/icons/fikrah-icon-light-mode.png',
+        width: 34,
+        height: 34,
+        fit: BoxFit.cover,
       ),
     ),
   );
