@@ -22,6 +22,7 @@ class RdColors extends ThemeExtension<RdColors> {
   Color get added => Color(dark ? 0x3850c878 : 0x2e28a050);
   Color get removed => Color(dark ? 0x33ff7b7b : 0x26c92a2a);
   Color get orange => const Color(0xffe8913a);
+  Color get green => const Color(0xff3fb868);
   @override
   RdColors copyWith({bool? dark}) => RdColors(dark ?? this.dark);
   @override

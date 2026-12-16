@@ -17,130 +17,162 @@ typedef NewGroup = ({String name, int? color, String? parentId});
 /// Asks for a new group's name, an optional colour and an optional parent
 /// among [projectId]'s top-level groups. Null when dismissed.
 Future<NewGroup?> showNewGroupForm(BuildContext context, {required String projectId}) {
-  final controller = TextEditingController();
-  int? color;
-  String? parentId;
   return showFikraSheet<NewGroup>(
     context,
     title: context.l10n.newGroup,
-    builder: (sheet) => Consumer(
-      builder: (sheet, ref, _) {
-        final parents = [
-          for (final g in ref.watch(groupsOfProjectProvider(projectId)).value ?? const <NoteGroup>[])
-            if (g.parentId == null) g,
-        ];
-        // A picked parent that stops being top-level meanwhile is kept, so
-        // the repository refuses it with its message instead of the form
-        // quietly making a top-level group.
-        return StatefulBuilder(
-          builder: (sheet, setState) {
-            final name = controller.text.trim();
-            void submit() {
-              final name = controller.text.trim();
-              if (name.isNotEmpty) Navigator.pop(sheet, (name: name, color: color, parentId: parentId));
-            }
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                FikraField(
-                  controller: controller,
-                  hint: context.l10n.groupNameHint,
-                  icon: Icons.folder_copy_outlined,
-                  autofocus: true,
-                  maxLength: groupNameMaxLength,
-                  textInputAction: TextInputAction.done,
-                  onChanged: (_) => setState(() {}),
-                  onSubmitted: (_) => submit(),
-                ),
-                const SizedBox(height: 16),
-                GroupColorPicker(selected: color, onChanged: (c) => setState(() => color = c)),
-                if (parents.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  SmartText(
-                    context.l10n.groupParentLabel,
-                    content: ReadOnlyContent.chrome,
-                    style: context.text.section,
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      ChoiceTag(
-                        key: const ValueKey('group-parent-none'),
-                        label: context.l10n.groupParentNone,
-                        selected: parentId == null,
-                        onTap: () => setState(() => parentId = null),
-                      ),
-                      for (final g in parents)
-                        ChoiceTag(
-                          key: ValueKey('group-parent-${g.id}'),
-                          label: g.name,
-                          color: g.color,
-                          selected: parentId == g.id,
-                          onTap: () => setState(() => parentId = g.id),
-                        ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 20),
-                FikraButton(
-                  key: const ValueKey('group-create'),
-                  // Large text: the button grows instead of clipping its label.
-                  growForText: true,
-                  label: context.l10n.create,
-                  onPressed: name.isEmpty ? null : submit,
-                ),
-              ],
-            );
-          },
-        );
-      },
-    ),
+    builder: (_) => _NewGroupSheet(projectId: projectId),
   );
+}
+
+class _NewGroupSheet extends ConsumerStatefulWidget {
+  const _NewGroupSheet({required this.projectId});
+  final String projectId;
+
+  @override
+  ConsumerState<_NewGroupSheet> createState() => _NewGroupSheetState();
+}
+
+class _NewGroupSheetState extends ConsumerState<_NewGroupSheet> {
+  final TextEditingController _controller = TextEditingController();
+  int? _color;
+  String? _parentId;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _controller.text.trim();
+    if (name.isNotEmpty) Navigator.pop(context, (name: name, color: _color, parentId: _parentId));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final parents = [
+      for (final g in ref.watch(groupsOfProjectProvider(widget.projectId)).value ?? const <NoteGroup>[])
+        if (g.parentId == null) g,
+    ];
+    final name = _controller.text.trim();
+    // A picked parent that stops being top-level meanwhile is kept, so
+    // the repository refuses it with its message instead of the form
+    // quietly making a top-level group.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FikraField(
+          controller: _controller,
+          hint: context.l10n.groupNameHint,
+          icon: Icons.folder_copy_outlined,
+          autofocus: true,
+          maxLength: groupNameMaxLength,
+          textInputAction: TextInputAction.done,
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => _submit(),
+        ),
+        const SizedBox(height: 16),
+        GroupColorPicker(selected: _color, onChanged: (c) => setState(() => _color = c)),
+        if (parents.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          SmartText(
+            context.l10n.groupParentLabel,
+            content: ReadOnlyContent.chrome,
+            style: context.text.section,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              ChoiceTag(
+                key: const ValueKey('group-parent-none'),
+                label: context.l10n.groupParentNone,
+                selected: _parentId == null,
+                onTap: () => setState(() => _parentId = null),
+              ),
+              for (final g in parents)
+                ChoiceTag(
+                  key: ValueKey('group-parent-${g.id}'),
+                  label: g.name,
+                  color: g.color,
+                  selected: _parentId == g.id,
+                  onTap: () => setState(() => _parentId = g.id),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 20),
+        FikraButton(
+          key: const ValueKey('group-create'),
+          // Large text: the button grows instead of clipping its label.
+          growForText: true,
+          label: context.l10n.create,
+          onPressed: name.isEmpty ? null : _submit,
+        ),
+      ],
+    );
+  }
 }
 
 /// Asks for a group name (rename). Null when dismissed or unchanged-empty.
 Future<String?> askGroupName(BuildContext context, {required String initial}) {
-  final controller = TextEditingController(text: initial);
   return showFikraSheet<String>(
     context,
     title: context.l10n.renameGroup,
-    builder: (sheet) => StatefulBuilder(
-      builder: (sheet, setState) {
-        final name = controller.text.trim();
-        void submit() {
-          final name = controller.text.trim();
-          if (name.isNotEmpty) Navigator.pop(sheet, name);
-        }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            FikraField(
-              controller: controller,
-              hint: context.l10n.groupNameHint,
-              icon: Icons.folder_copy_outlined,
-              autofocus: true,
-              maxLength: groupNameMaxLength,
-              textInputAction: TextInputAction.done,
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => submit(),
-            ),
-            const SizedBox(height: 16),
-            FikraButton(
-              key: const ValueKey('group-rename-save'),
-              // Large text: the button grows instead of clipping its label.
-              growForText: true,
-              label: context.l10n.save,
-              onPressed: name.isEmpty ? null : submit,
-            ),
-          ],
-        );
-      },
-    ),
+    builder: (_) => _RenameGroupSheet(initial: initial),
   );
+}
+
+class _RenameGroupSheet extends StatefulWidget {
+  const _RenameGroupSheet({required this.initial});
+  final String initial;
+
+  @override
+  State<_RenameGroupSheet> createState() => _RenameGroupSheetState();
+}
+
+class _RenameGroupSheetState extends State<_RenameGroupSheet> {
+  late final TextEditingController _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _controller.text.trim();
+    if (name.isNotEmpty) Navigator.pop(context, name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = _controller.text.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FikraField(
+          controller: _controller,
+          hint: context.l10n.groupNameHint,
+          icon: Icons.folder_copy_outlined,
+          autofocus: true,
+          maxLength: groupNameMaxLength,
+          textInputAction: TextInputAction.done,
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => _submit(),
+        ),
+        const SizedBox(height: 16),
+        FikraButton(
+          key: const ValueKey('group-rename-save'),
+          // Large text: the button grows instead of clipping its label.
+          growForText: true,
+          label: context.l10n.save,
+          onPressed: name.isEmpty ? null : _submit,
+        ),
+      ],
+    );
+  }
 }
 
 /// "No colour" and the four shades, each a 48 dp target named for screen
