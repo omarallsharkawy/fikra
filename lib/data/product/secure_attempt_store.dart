@@ -3,12 +3,13 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../secure_storage.dart';
 import 'models.dart';
 import 'repositories.dart';
 
 /// Account- and API-scoped write-ahead record. Never touches the legacy DB.
 class SecureAttemptStore implements AttemptStore {
-  SecureAttemptStore({required this.namespace, this.storage = const FlutterSecureStorage()});
+  SecureAttemptStore({required this.namespace, this.storage = deviceBoundSecureStorage});
   final String namespace;
   final FlutterSecureStorage storage;
   final _queues = <String, Future<void>>{};

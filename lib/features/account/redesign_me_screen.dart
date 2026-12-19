@@ -17,6 +17,7 @@ import '../../data/product/models.dart';
 import '../../l10n/localizations.dart';
 import '../workspace/note_share.dart';
 import '../workspace/product_widgets.dart';
+import 'profile_controller.dart';
 import 'profile_name_sheet.dart';
 
 class ProductMeScreen extends ConsumerStatefulWidget {
@@ -125,32 +126,7 @@ class _MeState extends ConsumerState<ProductMeScreen> {
       final sharing = ref.watch(noteSharingProvider);
       return RdPage(
         title: l.rdMe,
-        header: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 60),
-          child: Stack(
-            children: [
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(0, 14, 44, 10),
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    const RdLogo(),
-                    Expanded(child: RdText(l.rdMe, size: 22, weight: FontWeight.w600, lines: 1)),
-                  ],
-                ),
-              ),
-              PositionedDirectional(
-                top: 8,
-                end: 0,
-                child: IconButton(
-                  tooltip: l.uiSettings,
-                  onPressed: () => context.push('/settings'),
-                  icon: Icon(Icons.settings_outlined, size: 22, color: context.rd.text),
-                ),
-              ),
-            ],
-          ),
-        ),
+        header: const _MeHeader(),
         children: [
           if (_failure != null) ProductFailureView(_failure!),
           if (p.failure != null)
@@ -159,138 +135,37 @@ class _MeState extends ConsumerState<ProductMeScreen> {
               onRetry: () =>
                   p.bind(r.session.account?.id, r.session.account?.email ?? '', serverName: r.session.account?.name),
             ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 18),
-            child: Row(
-              spacing: 14,
-              children: [
-                Container(
-                  width: 68,
-                  height: 68,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: context.rd.purple,
-                    border: Border.all(color: context.rd.lime, width: 3),
-                  ),
-                  child: RdText(p.initial, size: 28, color: Colors.white, weight: FontWeight.w600),
-                ),
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    label: l.rdEditName,
-                    child: InkWell(
-                      onTap: p.loading || p.busy ? null : () => editProfileName(context, p),
-                      borderRadius: BorderRadius.circular(10),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 44),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (p.loading)
-                              const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                            else
-                              RdText(p.name ?? l.rdAddName, size: 19, weight: FontWeight.w700),
-                            RdText(
-                              r.session.account?.email ?? '',
-                              size: 13,
-                              color: context.rd.muted,
-                              direction: TextDirection.ltr,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (w.projects.any((p) => !p.isGeneral))
+          _MeProfileRow(profile: p, email: r.session.account?.email ?? ''),
+          if (w.projects.any((proj) => !proj.isGeneral))
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: RdText(l.uxProjectContext(rdIsolate(w.selected?.name ?? '')), size: 13, color: context.rd.muted),
             ),
           if (w.failure != null) ProductFailureView(w.failure!, onRetry: w.retryWorkspace),
           if (w.graphFailure != null) ProductFailureView(w.graphFailure!, onRetry: w.loadGraph),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 8,
-                children: [
-                  Expanded(
-                    child: _Stat(
-                      l.rdStat1,
-                      value: w.failure == null ? Fmt.number(l, notes.length) : '—',
-                      loading: w.loading,
-                    ),
-                  ),
-                  Expanded(
-                    child: _Stat(
-                      l.rdStat2,
-                      value: w.graphFailure == null ? Fmt.number(l, edges.length) : '—',
-                      loading: w.graphLoading,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          _MeStatsGrid(
+            notesValue: w.failure == null ? Fmt.number(l, notes.length) : '—',
+            notesLoading: w.loading,
+            edgesValue: w.graphFailure == null ? Fmt.number(l, edges.length) : '—',
+            edgesLoading: w.graphLoading,
           ),
-          RdCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                RdText(l.rdLang, weight: FontWeight.w600),
-                RdSegments<AppLanguage>(
-                  values: {
-                    AppLanguage.system: l.languageSystem,
-                    AppLanguage.ar: l.languageArabic,
-                    AppLanguage.en: l.languageEnglish,
-                  },
-                  selected: language,
-                  onChanged: _preferencesBusy
-                      ? null
-                      : (v) => _preference(() => ref.read(settingsRepoProvider).setLanguage(v)),
-                ),
-                RdText(l.rdTheme, weight: FontWeight.w600),
-                RdSegments<AppTheme>(
-                  values: {AppTheme.light: l.rdLight, AppTheme.dark: l.rdDark, AppTheme.system: l.rdSys},
-                  selected: theme,
-                  onChanged: _preferencesBusy
-                      ? null
-                      : (v) => _preference(() => ref.read(settingsRepoProvider).setTheme(v)),
-                ),
-                if (sharing.available)
-                  TextButton(
-                    onPressed: _exporting || w.selected == null ? null : _export,
-                    style: TextButton.styleFrom(
-                      foregroundColor: context.rd.text,
-                      alignment: AlignmentDirectional.centerStart,
-                      minimumSize: const Size(44, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
-                    child: Row(
-                      spacing: 12,
-                      children: [
-                        if (_exporting)
-                          const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                        else
-                          const RdIcon('share'),
-                        Expanded(child: RdText(l.rdExp)),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
+          _MePreferencesCard(
+            language: language,
+            theme: theme,
+            busy: _preferencesBusy,
+            exporting: _exporting,
+            canExport: sharing.available && w.selected != null,
+            showExport: sharing.available,
+            onLanguageChanged: (v) => _preference(() => ref.read(settingsRepoProvider).setLanguage(v)),
+            onThemeChanged: (v) => _preference(() => ref.read(settingsRepoProvider).setTheme(v)),
+            onExport: _export,
           ),
           RdButton(
             l.rdOut,
             danger: true,
             onPressed: () async {
               final account = r.session.account?.id;
-              if (await rdConfirm(context, title: l.rdOutq, message: l.rdOutb, confirm: l.rdOut)) {
+              if (await rdConfirm(context, title: l.rdOutq, message: l.rdOutb, confirm: l.rdOut, danger: true)) {
                 if (context.mounted && account == r.session.account?.id) {
                   await w.flushDraft();
                   await r.undo.flushNow();
@@ -303,6 +178,225 @@ class _MeState extends ConsumerState<ProductMeScreen> {
       );
     },
   );
+}
+
+class _MeHeader extends StatelessWidget {
+  const _MeHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 60),
+      child: Stack(
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(0, 14, 44, 10),
+            child: Row(
+              spacing: 8,
+              children: [
+                const RdLogo(),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: RdText(l.rdMe, size: 22, weight: FontWeight.w600, lines: 1),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          PositionedDirectional(
+            top: 8,
+            end: 0,
+            child: IconButton(
+              tooltip: l.uiSettings,
+              onPressed: () => context.push('/settings'),
+              icon: Icon(Icons.settings_outlined, size: 22, color: context.rd.text),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MeProfileRow extends StatelessWidget {
+  const _MeProfileRow({required this.profile, required this.email});
+  final ProfileController profile;
+  final String email;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Row(
+        spacing: 14,
+        children: [
+          Container(
+            width: 68,
+            height: 68,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: context.rd.purple,
+              border: Border.all(color: context.rd.lime, width: 3),
+            ),
+            child: RdText(
+              profile.initial,
+              size: 28,
+              color: context.rd.dark ? context.rd.bg : Colors.white,
+              weight: FontWeight.w600,
+            ),
+          ),
+          Expanded(
+            child: Semantics(
+              button: true,
+              label: l.rdEditName,
+              child: InkWell(
+                onTap: profile.loading || profile.busy ? null : () => editProfileName(context, profile),
+                borderRadius: BorderRadius.circular(10),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (profile.loading)
+                              const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                            else
+                              RdText(profile.name ?? l.rdAddName, size: 19, weight: FontWeight.w700),
+                            RdText(email, size: 13, color: context.rd.muted, direction: TextDirection.ltr),
+                          ],
+                        ),
+                      ),
+                      if (!profile.loading)
+                        ExcludeSemantics(
+                          child: RdIcon(
+                            'chev',
+                            key: const ValueKey('me-edit-name-cue'),
+                            size: 18,
+                            color: context.rd.muted,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MeStatsGrid extends StatelessWidget {
+  const _MeStatsGrid({
+    required this.notesValue,
+    required this.notesLoading,
+    required this.edgesValue,
+    required this.edgesLoading,
+  });
+  final String notesValue, edgesValue;
+  final bool notesLoading, edgesLoading;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final items = [
+      (label: l.rdStat1, value: notesValue, loading: notesLoading),
+      (label: l.rdStat2, value: edgesValue, loading: edgesLoading),
+    ];
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final tileHeight = (66 * textScale + 36).clamp(96.0, 260.0);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: items.length,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 8,
+          mainAxisSpacing: 8,
+          mainAxisExtent: tileHeight,
+        ),
+        itemBuilder: (context, index) {
+          final item = items[index];
+          return _Stat(item.label, value: item.value, loading: item.loading);
+        },
+      ),
+    );
+  }
+}
+
+class _MePreferencesCard extends StatelessWidget {
+  const _MePreferencesCard({
+    required this.language,
+    required this.theme,
+    required this.busy,
+    required this.exporting,
+    required this.canExport,
+    required this.showExport,
+    required this.onLanguageChanged,
+    required this.onThemeChanged,
+    required this.onExport,
+  });
+  final AppLanguage language;
+  final AppTheme theme;
+  final bool busy, exporting, canExport, showExport;
+  final ValueChanged<AppLanguage> onLanguageChanged;
+  final ValueChanged<AppTheme> onThemeChanged;
+  final VoidCallback onExport;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return RdCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          RdText(l.rdLang, weight: FontWeight.w600),
+          RdSegments<AppLanguage>(
+            values: {AppLanguage.system: l.languageSystem, AppLanguage.ar: l.languageArabic, AppLanguage.en: l.languageEnglish},
+            selected: language,
+            onChanged: busy ? null : onLanguageChanged,
+          ),
+          RdText(l.rdTheme, weight: FontWeight.w600),
+          RdSegments<AppTheme>(
+            values: {AppTheme.light: l.rdLight, AppTheme.dark: l.rdDark, AppTheme.system: l.rdSys},
+            selected: theme,
+            onChanged: busy ? null : onThemeChanged,
+          ),
+          if (showExport)
+            TextButton(
+              onPressed: exporting || !canExport ? null : onExport,
+              style: TextButton.styleFrom(
+                foregroundColor: context.rd.text,
+                alignment: AlignmentDirectional.centerStart,
+                minimumSize: const Size(44, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              child: Row(
+                spacing: 12,
+                children: [
+                  if (exporting)
+                    const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                  else
+                    const RdIcon('share'),
+                  Expanded(child: RdText(l.rdExp)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Stat extends StatelessWidget {
