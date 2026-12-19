@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:flutter/foundation.dart' show debugPrint, kReleaseMode;
 
 import '../../../features/account/session_controller.dart';
@@ -52,25 +54,51 @@ class ApiResponse {
   final void Function() close;
 }
 
+class ApiJsonResult {
+  const ApiJsonResult(this.body, this.headers);
+  final dynamic body;
+  final Map<String, String> headers;
+}
+
 abstract interface class ApiTransport {
   Future<ApiResponse> send(String method, Uri uri, Map<String, String> headers, ApiBody? body, ApiCancellation cancel);
 }
 
-class NativeApiTransport implements ApiTransport {
-  HttpClient? _client;
+/// Dio-backed HTTP transport supporting JSON, multipart streaming, SSE chat
+/// streams, explicit cancellation via [CancelToken], and structured
+/// [DioException] error mapping.
+class DioApiTransport implements ApiTransport {
+  DioApiTransport({Dio? dio}) : _injectedDio = dio;
+
+  final Dio? _injectedDio;
+  Dio? _dio;
   bool _closed = false;
 
-  HttpClient _ensureClient() {
+  Dio _ensureDio() {
     if (_closed) throw const ProductFailure(FailureKind.unavailable);
-    return _client ??= HttpClient()
-      ..connectionTimeout = const Duration(seconds: 15)
-      ..idleTimeout = const Duration(seconds: 30);
+    if (_dio != null) return _dio!;
+    if (_injectedDio != null) return _dio = _injectedDio;
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 15),
+        // Credentials and private data must never follow a redirect.
+        followRedirects: false,
+        validateStatus: (_) => true,
+        responseType: ResponseType.stream,
+      ),
+    );
+    dio.httpClientAdapter = IOHttpClientAdapter(
+      createHttpClient: () => HttpClient()
+        ..connectionTimeout = const Duration(seconds: 15)
+        ..idleTimeout = const Duration(seconds: 30),
+    );
+    return _dio = dio;
   }
 
   void close() {
     _closed = true;
-    _client?.close(force: true);
-    _client = null;
+    _dio?.close(force: true);
+    _dio = null;
   }
 
   @override
@@ -81,9 +109,9 @@ class NativeApiTransport implements ApiTransport {
     ApiBody? body,
     ApiCancellation cancel,
   ) async {
-    final client = _ensureClient();
-    HttpClientRequest? activeRequest;
-    HttpClientResponse? activeResponse;
+    final dio = _ensureDio();
+    final cancelToken = CancelToken();
+    ResponseBody? activeResponseBody;
     StreamSubscription<List<int>>? activeResponseSub;
     StreamController<List<int>>? activeController;
     var responseListened = false;
@@ -91,25 +119,21 @@ class NativeApiTransport implements ApiTransport {
 
     void abortInFlight() {
       responseClosed = true;
-      final req = activeRequest;
-      activeRequest = null;
-      if (req != null) {
-        try {
-          req.abort();
-        } catch (_) {}
+      if (!cancelToken.isCancelled) {
+        cancelToken.cancel('Request cancelled');
       }
       final sub = activeResponseSub;
       activeResponseSub = null;
       if (sub != null) {
         unawaited(sub.cancel().catchError((Object _) {}));
       }
-      final res = activeResponse;
-      activeResponse = null;
-      if (res != null && !responseListened) {
+      final resBody = activeResponseBody;
+      activeResponseBody = null;
+      if (resBody != null && !responseListened) {
         responseListened = true;
         // Release the underlying socket in the shared HttpClient pool without
         // hanging on large or infinite response bodies.
-        unawaited(res.listen((_) {}, onError: (Object _) {}).cancel().catchError((Object _) {}));
+        unawaited(resBody.stream.listen((_) {}, onError: (Object _) {}).cancel().catchError((Object _) {}));
       }
       final ctrl = activeController;
       activeController = null;
@@ -121,23 +145,28 @@ class NativeApiTransport implements ApiTransport {
     cancel.listen(abortInFlight);
     try {
       if (cancel.cancelled) throw const ProductFailure(FailureKind.uncertain);
-      final request = await client.openUrl(method, uri);
-      activeRequest = request;
-      if (cancel.cancelled || responseClosed) {
-        abortInFlight();
-        throw const ProductFailure(FailureKind.uncertain);
+      final requestHeaders = <String, dynamic>{
+        ...headers,
+        if (body != null) Headers.contentLengthHeader: body.length,
+      };
+      final response = await dio.requestUri<ResponseBody>(
+        uri,
+        data: body?.open(),
+        cancelToken: cancelToken,
+        options: Options(
+          method: method,
+          headers: requestHeaders,
+          contentType: body?.type,
+          followRedirects: false,
+          validateStatus: (_) => true,
+          responseType: ResponseType.stream,
+        ),
+      );
+      final responseBody = response.data;
+      if (responseBody == null) {
+        throw const ProductFailure(FailureKind.unavailable, cause: FailureCause.invalidResponse);
       }
-      // Credentials and private data must never follow a redirect.
-      request.followRedirects = false;
-      headers.forEach(request.headers.set);
-      if (body != null) {
-        request.headers.set(HttpHeaders.contentTypeHeader, body.type);
-        request.contentLength = body.length;
-        await request.addStream(body.open());
-      }
-      final response = await request.close();
-      activeRequest = null;
-      activeResponse = response;
+      activeResponseBody = responseBody;
       if (cancel.cancelled || responseClosed) {
         abortInFlight();
         throw const ProductFailure(FailureKind.uncertain);
@@ -147,14 +176,14 @@ class NativeApiTransport implements ApiTransport {
       final controller = StreamController<List<int>>();
       activeController = controller;
       controller.onListen = () {
-        if (responseClosed || activeResponse == null) {
+        if (responseClosed || activeResponseBody == null) {
           abortInFlight();
           return;
         }
-        final res = activeResponse!;
-        activeResponse = null;
+        final res = activeResponseBody!;
+        activeResponseBody = null;
         responseListened = true;
-        activeResponseSub = res.listen(
+        activeResponseSub = res.stream.listen(
           controller.add,
           onError: (Object error, StackTrace stack) {
             activeResponseSub = null;
@@ -178,7 +207,11 @@ class NativeApiTransport implements ApiTransport {
       }
 
       controller.onCancel = closeResponse;
-      return ApiResponse(response.statusCode, responseHeaders, controller.stream, closeResponse);
+      return ApiResponse(response.statusCode ?? 0, responseHeaders, controller.stream, closeResponse);
+    } on DioException catch (error) {
+      cancel.removeListener(abortInFlight);
+      abortInFlight();
+      throw ApiClient.fromDioException(error);
     } catch (_) {
       cancel.removeListener(abortInFlight);
       abortInFlight();
@@ -187,13 +220,16 @@ class NativeApiTransport implements ApiTransport {
   }
 }
 
-/// Native JSON/Bearer transport. The only automatic replay follows a rejected
+/// Preserved alias so existing callers and tests seamlessly exercise [DioApiTransport].
+typedef NativeApiTransport = DioApiTransport;
+
+/// Dio JSON/Bearer client. The only automatic replay follows a rejected
 /// protected 401, once, after the session coordinator's single-flight refresh.
 class ApiClient {
   static const defaultTimeout = Duration(seconds: 25);
 
   ApiClient(this.origin, {ApiTransport? transport, Duration? timeout})
-    : transport = transport ?? NativeApiTransport(),
+    : transport = transport ?? DioApiTransport(),
       timeout = timeout ?? defaultTimeout,
       _hasCustomTimeout = timeout != null {
     if (origin.scheme != 'https' ||
@@ -312,6 +348,26 @@ class ApiClient {
     ApiBody? body,
     Map<String, String> headers = const {},
     Duration? timeout,
+  }) async => (await requestWithHeaders(
+    method,
+    path,
+    accountId: accountId,
+    accessToken: accessToken,
+    json: json,
+    body: body,
+    headers: headers,
+    timeout: timeout,
+  )).body;
+
+  Future<ApiJsonResult> requestWithHeaders(
+    String method,
+    String path, {
+    String? accountId,
+    String? accessToken,
+    Object? json,
+    ApiBody? body,
+    Map<String, String> headers = const {},
+    Duration? timeout,
   }) async {
     final cancel = ApiCancellation();
     final totalTimeout = resolveTimeout(timeout);
@@ -363,7 +419,7 @@ class ApiClient {
       if (response.status < 200 || response.status >= 300) {
         throw failure(response.status, response.headers, value, allowUnverified: path == '/v1/auth/login');
       }
-      return value;
+      return ApiJsonResult(value, response.headers);
     } on ProductFailure {
       rethrow;
     } catch (error) {
@@ -374,15 +430,48 @@ class ApiClient {
     }
   }
 
-  static ProductFailure _transportFailure(Object error) => ProductFailure(
-    FailureKind.uncertain,
-    cause: switch (error) {
-      TimeoutException() => FailureCause.timeout,
-      HandshakeException() || TlsException() => FailureCause.secureConnection,
-      SocketException() || HttpException() => FailureCause.connection,
-      _ => null,
-    },
-  );
+  /// Maps a [DioException] into a safe, user-facing [ProductFailure] based on
+  /// the specific network or server error type.
+  static ProductFailure fromDioException(DioException error) {
+    switch (error.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+      case DioExceptionType.transformTimeout:
+        return const ProductFailure(FailureKind.uncertain, cause: FailureCause.timeout);
+      case DioExceptionType.badCertificate:
+        return const ProductFailure(FailureKind.uncertain, cause: FailureCause.secureConnection);
+      case DioExceptionType.connectionError:
+        return const ProductFailure(FailureKind.uncertain, cause: FailureCause.connection);
+      case DioExceptionType.cancel:
+        return const ProductFailure(FailureKind.uncertain);
+      case DioExceptionType.badResponse:
+        final status = error.response?.statusCode;
+        if (status != null) {
+          final headers = <String, String>{};
+          error.response?.headers.forEach((k, v) => headers[k.toLowerCase()] = v.join(','));
+          return failure(status, headers, error.response?.data);
+        }
+        return const ProductFailure(FailureKind.unavailable, cause: FailureCause.invalidResponse);
+      case DioExceptionType.unknown:
+        final inner = error.error;
+        if (inner is ProductFailure) return inner;
+        return _transportFailure(inner ?? error);
+    }
+  }
+
+  static ProductFailure _transportFailure(Object error) {
+    if (error is DioException) return fromDioException(error);
+    return ProductFailure(
+      FailureKind.uncertain,
+      cause: switch (error) {
+        TimeoutException() => FailureCause.timeout,
+        HandshakeException() || TlsException() => FailureCause.secureConnection,
+        SocketException() || HttpException() => FailureCause.connection,
+        _ => null,
+      },
+    );
+  }
 
   // Profile diagnostics contain only a fixed auth route and a status/category.
   // Never include query strings, bodies, headers, exception text or credentials.
