@@ -113,7 +113,13 @@ class ProductRuntime {
   }) {
     session = SessionController(auth, vault);
     final uiStore = localUi ?? MemoryLocalUiStore();
-    profile = ProfileController(uiStore);
+    profile = ProfileController(
+      uiStore,
+      onSaveServerName: auth is ProfileUpdateRepository
+          ? (accountId, name) => (auth as ProfileUpdateRepository).updateDisplayName(accountId, name)
+          : null,
+      onUnauthorized: () => unawaited(session.expire()),
+    );
     tags = LocalTagsController(uiStore);
     workspace = WorkspaceController(
       repository,

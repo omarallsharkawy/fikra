@@ -19,17 +19,17 @@ class MeStatsTiles extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _tile(context, 'ideas', context.l10n.meIdeas, values?.notes, const Color(0xff2448e6), Colors.white),
+          _tile(context, 'ideas', context.l10n.meIdeas, values?.notes, context.colors.brandBlue, context.colors.onBrandBlue),
           const SizedBox(width: 8),
-          _tile(context, 'links', context.l10n.meLinks, values?.links, const Color(0xff6336d6), Colors.white),
+          _tile(context, 'links', context.l10n.meLinks, values?.links, context.colors.brandPurple, context.colors.onBrandPurple),
           const SizedBox(width: 8),
           _tile(
             context,
             'days',
             context.l10n.meWeekDays,
             values?.activeDays,
-            const Color(0xffc8f04a),
-            const Color(0xff172000),
+            context.colors.brandLime,
+            context.colors.onBrandLime,
           ),
         ],
       ),

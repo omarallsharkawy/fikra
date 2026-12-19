@@ -38,6 +38,8 @@ class SmartInput extends StatefulWidget {
     this.expands = false,
     this.scrollPadding = const EdgeInsets.all(20),
     this.textCapitalization = TextCapitalization.none,
+    this.validator,
+    this.autovalidateMode,
   });
   final TextEditingController? controller;
   final String? initialValue;
@@ -57,6 +59,8 @@ class SmartInput extends StatefulWidget {
   final TextAlignVertical? textAlignVertical;
   final EdgeInsets scrollPadding;
   final TextCapitalization textCapitalization;
+  final FormFieldValidator<String>? validator;
+  final AutovalidateMode? autovalidateMode;
   @override
   State<SmartInput> createState() => _SmartInputState();
 }
@@ -181,6 +185,47 @@ class _SmartInputState extends State<SmartInput> {
       height: 1.6,
       letterSpacing: 0,
     );
+    if (widget.validator != null || widget.autovalidateMode != null) {
+      return TextFormField(
+        controller: _controller,
+        focusNode: widget.focusNode,
+        textDirection: _direction,
+        textAlign: _alignment,
+        style: style,
+        decoration: widget.decoration?.copyWith(
+          hintTextDirection: ui,
+          hintMaxLines: widget.decoration?.hintMaxLines ?? (widget.maxLines == 1 ? 2 : widget.maxLines),
+          hintStyle: (widget.decoration?.hintStyle ?? style).copyWith(
+            fontFamily: 'Inter',
+            fontFamilyFallback: const ['IBMPlexSansArabic', 'Noto Color Emoji'],
+            height: 1.6,
+            letterSpacing: 0,
+          ),
+        ),
+        enabled: widget.enabled,
+        readOnly: widget.readOnly,
+        autofocus: widget.autofocus,
+        keyboardType: widget.keyboardType,
+        textInputAction: widget.textInputAction,
+        autofillHints: widget.autofillHints,
+        inputFormatters: _formatters,
+        obscureText: widget.obscureText,
+        autocorrect: widget.autocorrect ?? true,
+        enableSuggestions: widget.enableSuggestions,
+        onChanged: widget.onChanged,
+        onFieldSubmitted: widget.onSubmitted,
+        onEditingComplete: widget.onEditingComplete,
+        minLines: widget.minLines,
+        maxLines: widget.maxLines,
+        maxLength: widget.maxLength,
+        textAlignVertical: widget.textAlignVertical,
+        expands: widget.expands,
+        scrollPadding: widget.scrollPadding,
+        textCapitalization: widget.textCapitalization,
+        validator: widget.validator,
+        autovalidateMode: widget.autovalidateMode,
+      );
+    }
     return TextField(
       controller: _controller,
       focusNode: widget.focusNode,

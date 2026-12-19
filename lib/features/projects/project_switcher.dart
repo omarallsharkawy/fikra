@@ -156,35 +156,60 @@ Future<String?> askProjectName(
   String initial = '',
   String? hint,
 }) {
-  final controller = TextEditingController(text: initial);
   return showFikraSheet<String>(
     context,
     title: title,
-    builder: (sheet) => StatefulBuilder(
-      builder: (sheet, setState) {
-        final valid = controller.text.trim().isNotEmpty;
-        void submit() {
-          if (controller.text.trim().isNotEmpty) Navigator.pop(sheet, controller.text.trim());
-        }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            FikraField(
-              controller: controller,
-              hint: hint ?? context.l10n.projectNameHint,
-              icon: Icons.folder_outlined,
-              autofocus: true,
-              maxLength: 40,
-              textInputAction: TextInputAction.done,
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => submit(),
-            ),
-            const SizedBox(height: 16),
-            FikraButton(label: action, onPressed: valid ? submit : null),
-          ],
-        );
-      },
+    builder: (sheet) => _ProjectNameSheet(
+      initial: initial,
+      hint: hint ?? context.l10n.projectNameHint,
+      action: action,
     ),
   );
+}
+
+class _ProjectNameSheet extends StatefulWidget {
+  const _ProjectNameSheet({required this.initial, required this.hint, required this.action});
+  final String initial;
+  final String hint;
+  final String action;
+
+  @override
+  State<_ProjectNameSheet> createState() => _ProjectNameSheetState();
+}
+
+class _ProjectNameSheetState extends State<_ProjectNameSheet> {
+  late final TextEditingController _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final trimmed = _controller.text.trim();
+    if (trimmed.isNotEmpty) Navigator.pop(context, trimmed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final valid = _controller.text.trim().isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FikraField(
+          controller: _controller,
+          hint: widget.hint,
+          icon: Icons.folder_outlined,
+          autofocus: true,
+          maxLength: 40,
+          textInputAction: TextInputAction.done,
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => _submit(),
+        ),
+        const SizedBox(height: 16),
+        FikraButton(label: widget.action, onPressed: valid ? _submit : null),
+      ],
+    );
+  }
 }

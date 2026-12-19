@@ -55,6 +55,9 @@ dependencies:
   whisper_ggml: ^2.9.0
   liquid_glass_easy: 5.2.0
   google_sign_in: ^7.2.0
+  crypto: ^3.0.8
+  dio: ^5.11.1
+  shared_preferences: ^2.5.6
 dev_dependencies:
   flutter_test:
     sdk: flutter
