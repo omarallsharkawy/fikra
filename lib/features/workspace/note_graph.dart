@@ -23,10 +23,17 @@ Color graphTagColor(BuildContext context, int? index) => switch (index) {
 
 /// Forces determine geometry. Only repository nodes/edges become visible.
 class ProductNoteGraph extends StatefulWidget {
-  const ProductNoteGraph({super.key, required this.graph, this.categories = const {}, this.titles = const {}});
+  const ProductNoteGraph({
+    super.key,
+    required this.graph,
+    this.categories = const {},
+    this.titles = const {},
+    this.snippets = const {},
+  });
   final KnowledgeGraph graph;
   final Map<String, List<LocalTag>> categories;
   final Map<String, String> titles;
+  final Map<String, String> snippets;
   @override
   State<ProductNoteGraph> createState() => _ProductNoteGraphState();
 }
@@ -248,13 +255,19 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RdCard(
-          padding: 6,
-          child: Column(
-            children: [
-              AspectRatio(
-                aspectRatio: 1,
-                child: LayoutBuilder(
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: context.rd.surface.withValues(alpha: context.rd.dark ? 0.55 : 0.72),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: context.rd.line.withValues(alpha: 0.7)),
+            ),
+            child: Column(
+              children: [
+                AspectRatio(
+                  aspectRatio: 0.84,
+                  child: LayoutBuilder(
                   builder: (context, box) {
                     final size = Size(box.maxWidth, box.maxHeight);
                     if (_viewport != size) {
@@ -338,6 +351,7 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
                                                   widget.graph.edges,
                                                   _motion,
                                                   context.rd.line,
+                                                  context.rd.lime,
                                                   _selected,
                                                 ),
                                               ),
@@ -413,10 +427,11 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
                   },
                 ),
               ),
-              const SizedBox(height: 8),
             ],
           ),
         ),
+        ),
+        const SizedBox(height: 8),
         if (tags.isNotEmpty)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -426,20 +441,35 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
         if (selected != null)
           RdCard(
             child: Row(
-              spacing: 8,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 10,
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 6,
+                    spacing: 5,
                     children: [
-                      RdText(_title(selected), weight: FontWeight.w600),
-                      if (widget.categories[selected.id]?.isNotEmpty ?? false)
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [for (final tag in widget.categories[selected.id]!) RdChip(tag.label, small: true)],
+                      RdText(_title(selected), weight: FontWeight.w700),
+                      if ((widget.snippets[selected.id] ?? '').isNotEmpty)
+                        RdText(
+                          widget.snippets[selected.id]!,
+                          size: 13,
+                          color: context.rd.muted,
+                          lines: 2,
                         ),
+                      Row(
+                        spacing: 6,
+                        children: [
+                          RdChip(
+                            (_degree[selected.id] ?? 0) == 0
+                                ? 'No links yet'
+                                : '${_degree[selected.id]} links',
+                            small: true,
+                          ),
+                          for (final tag in (widget.categories[selected.id] ?? const []).take(2))
+                            RdChip(tag.label, small: true),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -454,17 +484,17 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
   Widget _node(KnowledgeGraphNode note, int degree, bool dimmed) {
     final notifier = _motion.nodes[note.id]!;
     final title = _title(note), chars = title.characters;
-    final label = chars.length > 16 ? '${chars.take(15)}…' : title;
+    final label = chars.length > 18 ? '${chars.take(17)}…' : title;
     final isSelected = _selected == note.id;
-    final alpha = dimmed
-        ? .25
-        : degree == 0
-        ? .6
-        : 1.0;
+    final alpha = dimmed ? .28 : 1.0;
     final baseColor = graphTagColor(context, widget.categories[note.id]?.firstOrNull?.color);
-    final circleColor = baseColor.withValues(alpha: alpha);
-    final textColor = context.rd.text.withValues(alpha: alpha);
-    final borderColor = context.rd.lime.withValues(alpha: alpha);
+    final pillBg = isSelected
+        ? context.rd.lime.withValues(alpha: context.rd.dark ? 0.22 : 0.14)
+        : context.rd.surface.withValues(alpha: alpha);
+    final borderColor = isSelected
+        ? context.rd.lime
+        : (degree > 0 ? baseColor.withValues(alpha: alpha * 0.55) : context.rd.line.withValues(alpha: alpha));
+    final textColor = context.rd.text.withValues(alpha: degree == 0 && !isSelected && !dimmed ? 0.88 : alpha);
     return Positioned(
       left: 0,
       top: 0,
@@ -473,14 +503,14 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
         builder: (context, _) {
           final scale = _motion.scale;
           final point = _motion.screen(notifier.value);
-          final radius = (9 + degree * 6).clamp(9, 45) * scale;
-          final target = math.max(44.0, radius * 2);
+          final pillW = math.max(88.0, (116.0 + degree * 6).clamp(116.0, 168.0) * scale);
+          final pillH = math.max(44.0, 38.0 * scale);
           return Transform.translate(
-            offset: Offset(point.dx - target / 2, point.dy - target / 2),
+            offset: Offset(point.dx - pillW / 2, point.dy - pillH / 2),
             child: RepaintBoundary(
               child: SizedBox(
-                width: target,
-                height: target,
+                width: pillW,
+                height: pillH,
                 child: Semantics(
                   label: title,
                   button: true,
@@ -500,36 +530,41 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
                       _fixed.add(note.id);
                       _layout(dragged: true);
                     },
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Center(
-                          child: Container(
-                            width: radius * 2,
-                            height: radius * 2,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: circleColor,
-                              border: isSelected ? Border.all(color: borderColor, width: 3) : null,
-                            ),
-                          ),
+                    child: Center(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        constraints: BoxConstraints(maxWidth: pillW, minHeight: 34),
+                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: pillBg,
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(color: borderColor, width: isSelected ? 2 : 1),
                         ),
-                        Positioned(
-                          top: target / 2 + radius + 3 * scale,
-                          left: target / 2 - 65 * scale,
-                          width: 130 * scale,
-                          child: IgnorePointer(
-                            child: RdText(
-                              label,
-                              size: 11 * scale,
-                              height: 1.6,
-                              lines: 1,
-                              color: textColor,
-                              align: TextAlign.center,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 6,
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: (isSelected ? context.rd.lime : baseColor).withValues(alpha: alpha),
+                              ),
                             ),
-                          ),
+                            Flexible(
+                              child: RdText(
+                                label,
+                                size: (12 * scale).clamp(10.5, 13.5),
+                                weight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                height: 1.25,
+                                lines: 1,
+                                color: textColor,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -570,28 +605,41 @@ class _Legend extends StatelessWidget {
 }
 
 class _EdgesPainter extends CustomPainter {
-  _EdgesPainter(this.edges, this.motion, this.color, this.selected) : super(repaint: motion);
+  _EdgesPainter(this.edges, this.motion, this.color, this.activeColor, this.selected) : super(repaint: motion);
   final List<GraphRelationship> edges;
   final _GraphMotion motion;
   final Color color;
+  final Color activeColor;
   final String? selected;
   @override
   void paint(Canvas canvas, Size size) {
     final normalPaint = Paint()
-      ..strokeWidth = 1.5
+      ..strokeWidth = 1.6
       ..color = color;
+    final activePaint = Paint()
+      ..strokeWidth = 2.2
+      ..color = activeColor.withValues(alpha: .78);
     final dimmedPaint = Paint()
-      ..strokeWidth = 1.5
+      ..strokeWidth = 1.2
       ..color = color.withValues(alpha: .2);
     for (final e in edges) {
       final aWorld = motion.worldOf(e.source), bWorld = motion.worldOf(e.target);
       if (aWorld == null || bWorld == null) continue;
-      final isDimmed = selected != null && e.source != selected && e.target != selected;
-      canvas.drawLine(motion.screen(aWorld), motion.screen(bWorld), isDimmed ? dimmedPaint : normalPaint);
+      final isHighlighted = selected != null && (e.source == selected || e.target == selected);
+      final isDimmed = selected != null && !isHighlighted;
+      canvas.drawLine(
+        motion.screen(aWorld),
+        motion.screen(bWorld),
+        isHighlighted ? activePaint : (isDimmed ? dimmedPaint : normalPaint),
+      );
     }
   }
 
   @override
   bool shouldRepaint(_EdgesPainter old) =>
-      old.motion != motion || old.edges != edges || old.color != color || old.selected != selected;
+      old.motion != motion ||
+      old.edges != edges ||
+      old.color != color ||
+      old.activeColor != activeColor ||
+      old.selected != selected;
 }

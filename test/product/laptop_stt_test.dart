@@ -77,4 +77,49 @@ void main() {
     expect(controller.phase, LaptopDictationPhase.idle);
     controller.dispose();
   });
+
+  testWidgets('LaptopLiveInlineView supports Hide/Show collapse and Save to draft on error', (tester) async {
+    final controller = LaptopLiveDictationController(
+      client: LaptopSttClient(),
+      permission: () async => PermissionStatus.granted,
+    );
+    var kept = '';
+    controller.handleEventForTest(const LiveSttReady(liveDevice: 'cuda', refineDevice: 'cuda'));
+    controller.handleEventForTest(
+      const LiveSttDelta(segmentId: 0, committed: 'كلام مهم', tentative: 'جداً'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) => LaptopLiveInlineView(
+              controller: controller,
+              onStop: () {},
+              onCancel: () {},
+              onKeepUnsaved: () => kept = controller.takeUnsavedText(),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(const ValueKey('laptop-stt-hide')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('laptop-stt-hide')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('laptop-stt-inline-preview')), findsNothing);
+    expect(find.byKey(const ValueKey('laptop-stt-expand')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('laptop-stt-expand')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('laptop-stt-inline-preview')), findsOneWidget);
+
+    controller.handleEventForTest(const LiveSttDelta(segmentId: 0, committed: 'كلام مهم', tentative: ''));
+    controller.handleEventForTest(const LiveSttError('drop', 'Connection lost'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('laptop-stt-keep')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('laptop-stt-keep')));
+    await tester.pump();
+    expect(kept, 'كلام مهم');
+    expect(controller.phase, LaptopDictationPhase.idle);
+    controller.dispose();
+  });
 }

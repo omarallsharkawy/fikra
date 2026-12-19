@@ -1,12 +1,12 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/redesign_tokens.dart';
 import '../../core/widgets/navigation_inset.dart';
 import '../../core/widgets/redesign_widgets.dart';
 import '../../core/widgets/smart_input.dart';
-import '../../core/widgets/smart_text.dart';
 import '../../data/product/models.dart';
 import '../../l10n/localizations.dart';
 import '../workspace/product_widgets.dart';
@@ -158,25 +158,35 @@ class _ProductConversationScreenState extends State<ProductConversationScreen> {
                     align: TextAlign.center,
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final q in [l.rdChips0, l.rdChips1, l.rdChips2])
-                        _ConversationChip(
-                          q,
-                          size: 14,
-                          color: context.rd.muted,
-                          onTap: locked
-                              ? null
-                              : () => _ask(c, q, () => scope == w.scope && identical(_attachedChat, c)),
-                        ),
-                    ],
+                if (w.notes.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: RdButton(
+                      l.rdStart,
+                      full: false,
+                      onPressed: () => context.go('/add'),
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final q in [l.rdChips0, l.rdChips1, l.rdChips2])
+                          _ConversationChip(
+                            q,
+                            size: 14,
+                            color: context.rd.muted,
+                            onTap: locked
+                                ? null
+                                : () => _ask(c, q, () => scope == w.scope && identical(_attachedChat, c)),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -192,8 +202,6 @@ class _ProductConversationScreenState extends State<ProductConversationScreen> {
               ),
             ),
           ),
-          if (c.sendState == SendState.sending)
-            TextButton(onPressed: c.interrupt, child: SmartText(l.productStopWaiting)),
           if (c.sendState == SendState.uncertain)
             RdButton(
               l.rdCheckConversation,
@@ -304,126 +312,130 @@ class _ConversationChip extends StatelessWidget {
   );
 }
 
-class _MessageBubble extends StatelessWidget {
+class _MessageBubble extends StatefulWidget {
   const _MessageBubble(this.message) : preview = null;
   const _MessageBubble.preview(this.preview) : message = null;
   final KnowledgeMessage? message;
   final String? preview;
   @override
+  State<_MessageBubble> createState() => _MessageBubbleState();
+}
+
+class _MessageBubbleState extends State<_MessageBubble> {
+  bool _copied = false;
+
+  Future<void> _copy(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    setState(() => _copied = true);
+    await Future<void>.delayed(const Duration(seconds: 2));
+    if (mounted) setState(() => _copied = false);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final message = widget.message;
     final user = message?.role == 'user', l = context.l10n, streaming = message == null;
     final sources = <String, NoteSourceReference>{
       for (final source in message?.sources ?? const <NoteSourceReference>[]) source.noteId: source,
     };
-    return Align(
-      alignment: user ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
-      child: FractionallySizedBox(
-        widthFactor: .88,
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: user
-              ? BoxDecoration(color: context.rd.surface2, borderRadius: BorderRadius.circular(18))
-              : ShapeDecoration(color: context.rd.surface, shape: _AssistantBorder(context.rd.line, context.rd.purple)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    if (user) {
+      return Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: FractionallySizedBox(
+          widthFactor: .84,
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: context.rd.surface2,
+              borderRadius: const BorderRadiusDirectional.only(
+                topStart: Radius.circular(18),
+                topEnd: Radius.circular(18),
+                bottomStart: Radius.circular(18),
+                bottomEnd: Radius.circular(6),
+              ),
+              border: Border.all(color: context.rd.line),
+            ),
+            child: SelectionArea(
+              child: RdText(
+                message!.content,
+                selectable: false,
+                key: ValueKey('message-${message.id}'),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsetsDirectional.fromSTEB(2, 4, 2, 12),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.rd.line.withValues(alpha: 0.65))),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 6,
+        children: [
+          Row(
+            spacing: 6,
             children: [
-              if (streaming)
-                RdText(
-                  preview!,
-                  selectable: false,
-                  key: const ValueKey('chat-preview'),
-                )
-              else
-                SelectionArea(
-                  child: RdText(
-                    message!.content,
-                    selectable: false,
-                    key: ValueKey('message-${message!.id}'),
-                  ),
-                ),
-              if (streaming)
-                Semantics(liveRegion: true, child: RdText(l.rdReplying, size: 13, color: context.rd.muted)),
-              if (message?.supported == false)
-                RdText(l.productNotSupportedByThisProjectSKnowledge, size: 13, color: context.rd.muted),
-              if (sources.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10, bottom: 4),
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      _ConversationChip(l.rdBased(sources.length), small: true, size: 12),
-                      for (final source in sources.values)
-                        Semantics(
-                          key: ValueKey('chat-source-${source.noteId}'),
-                          label: source.title ?? l.rdUntitled,
-                          child: _ConversationChip(
-                            _formatSourceTitle(source.title ?? l.rdUntitled),
-                            onTap: () => context.push('/note/${source.noteId}'),
-                          ),
-                        ),
-                    ],
-                  ),
+              RdIcon('spark', size: 15, color: context.rd.purple),
+              RdText('FIKRAH', size: 11, weight: FontWeight.w700, color: context.rd.purple),
+              const Spacer(),
+              if (!streaming && message.content.trim().isNotEmpty)
+                IconButton(
+                  tooltip: 'Copy answer',
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  padding: EdgeInsets.zero,
+                  onPressed: () => _copy(message.content),
+                  icon: Icon(_copied ? Icons.check : Icons.copy_outlined, size: 15, color: _copied ? context.rd.green : context.rd.muted),
                 ),
             ],
           ),
-        ),
+          if (streaming)
+            RdText(
+              widget.preview!,
+              selectable: false,
+              key: const ValueKey('chat-preview'),
+            )
+          else
+            SelectionArea(
+              child: RdText(
+                message.content,
+                selectable: false,
+                key: ValueKey('message-${message.id}'),
+              ),
+            ),
+          if (streaming)
+            Semantics(liveRegion: true, child: RdText(l.rdReplying, size: 13, color: context.rd.muted)),
+          if (message?.supported == false)
+            RdText(l.productNotSupportedByThisProjectSKnowledge, size: 13, color: context.rd.muted),
+          if (sources.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  _ConversationChip(l.rdBased(sources.length), small: true, size: 12),
+                  for (final source in sources.values)
+                    Semantics(
+                      key: ValueKey('chat-source-${source.noteId}'),
+                      label: source.title ?? l.rdUntitled,
+                      child: _ConversationChip(
+                        _formatSourceTitle(source.title ?? l.rdUntitled),
+                        onTap: () => context.push('/note/${source.noteId}'),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
-  }
-}
-
-/// CSS uses a 3px logical-start border and 1px elsewhere. Flutter's stock
-/// rounded BoxBorder cannot paint different side colors, so paint its ring.
-class _AssistantBorder extends ShapeBorder {
-  const _AssistantBorder(this.line, this.purple, [this.factor = 1]);
-  final Color line, purple;
-  final double factor;
-  @override
-  EdgeInsetsGeometry get dimensions => EdgeInsetsDirectional.fromSTEB(3 * factor, factor, factor, factor);
-  RRect _outer(Rect r) => RRect.fromRectAndRadius(r, Radius.circular(18 * factor));
-  RRect _inner(Rect r, bool rtl) {
-    final left = (rtl ? 1 : 3) * factor, right = (rtl ? 3 : 1) * factor;
-    return RRect.fromRectAndCorners(
-      Rect.fromLTRB(r.left + left, r.top + factor, r.right - right, r.bottom - factor),
-      topLeft: Radius.elliptical(18 * factor - left, 17 * factor),
-      bottomLeft: Radius.elliptical(18 * factor - left, 17 * factor),
-      topRight: Radius.elliptical(18 * factor - right, 17 * factor),
-      bottomRight: Radius.elliptical(18 * factor - right, 17 * factor),
-    );
-  }
-
-  @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => Path()..addRRect(_outer(rect));
-  @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
-      Path()..addRRect(_inner(rect, textDirection == TextDirection.rtl));
-  @override
-  ShapeBorder scale(double t) => _AssistantBorder(line, purple, factor * t);
-  @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    canvas.save();
-    if (textDirection == TextDirection.rtl) {
-      canvas.translate(rect.left + rect.right, 0);
-      canvas.scale(-1, 1);
-    }
-    final ring = Path()
-      ..fillType = PathFillType.evenOdd
-      ..addRRect(_outer(rect))
-      ..addRRect(_inner(rect, false));
-    canvas.drawPath(ring, Paint()..color = line);
-    canvas.clipRect(Rect.fromLTRB(rect.left, rect.top, rect.center.dx, rect.bottom));
-    canvas.clipPath(
-      Path()
-        ..moveTo(rect.left, rect.top)
-        ..lineTo(rect.left + rect.height * 1.5, rect.center.dy)
-        ..lineTo(rect.left, rect.bottom)
-        ..close(),
-      doAntiAlias: true,
-    );
-    canvas.drawPath(ring, Paint()..color = purple);
-    canvas.restore();
   }
 }
 
@@ -508,18 +520,37 @@ class _ChatComposerState extends State<_ChatComposer> {
                   (c.current != null
                       ? c.canSend
                       : c.accountId != null && c.projectId != null && c.draft.trim().isNotEmpty && retryReady);
-              return Container(
-                decoration: BoxDecoration(
-                  color: canSend ? context.rd.lime : context.rd.surface2,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: RdIconButton(
-                  'send',
-                  key: const ValueKey('send-chat'),
-                  label: context.l10n.productSend,
-                  color: canSend ? context.rd.onLime : context.rd.muted,
-                  onPressed: canSend ? widget.onSend : null,
-                ),
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  if (c.sendState == SendState.sending)
+                    Container(
+                      decoration: BoxDecoration(
+                        color: context.rd.redSoft,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: IconButton(
+                        key: const ValueKey('stop-chat'),
+                        tooltip: context.l10n.productStopWaiting,
+                        onPressed: c.interrupt,
+                        icon: Icon(Icons.stop_rounded, color: context.rd.red),
+                      ),
+                    ),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: canSend ? context.rd.lime : context.rd.surface2,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: RdIconButton(
+                      'send',
+                      key: const ValueKey('send-chat'),
+                      label: context.l10n.productSend,
+                      color: canSend ? context.rd.onLime : context.rd.muted,
+                      onPressed: canSend ? widget.onSend : null,
+                    ),
+                  ),
+                ],
               );
             },
           ),

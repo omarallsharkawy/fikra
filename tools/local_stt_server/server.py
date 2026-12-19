@@ -51,12 +51,18 @@ def _sse(payload: dict) -> str:
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
+def _normalize_mode(raw: str | None) -> str:
+    value = (raw or "hybrid").strip().lower()
+    return value if value in ("hybrid", "nano", "2b") else "hybrid"
+
+
 def _run_chunked_transcription(
     wav_path: Path,
     duration_s: float,
     work_dir: Path,
     cancel_event: threading.Event,
     on_progress=None,
+    mode: str = "hybrid",
 ) -> tuple[str, int]:
     """Segments a WAV via Silero VAD v6.2, transcribes sequentially, and stitches overlaps."""
     if duration_s > cfg.max_audio_minutes * 60:
@@ -87,7 +93,7 @@ def _run_chunked_transcription(
                     if cancel_event.is_set():
                         raise asyncio.CancelledError()
                     try:
-                        text = engine.transcribe_refine_wav(slice_wav)
+                        text = engine.transcribe_refine_wav(slice_wav, mode=mode)
                         break
                     except Exception:
                         if attempt == 1:
@@ -119,7 +125,8 @@ async def cancel_job(job_id: str) -> dict:
 
 
 @app.post("/v1/transcriptions")
-async def transcribe_upload(request: Request, file: UploadFile = File(...)):
+async def transcribe_upload(request: Request, file: UploadFile = File(...), mode: str = "hybrid"):
+    selected_mode = _normalize_mode(mode)
     accept = request.headers.get("accept", "")
     stream_sse = "text/event-stream" in accept
     job_id = uuid.uuid4().hex
@@ -143,12 +150,13 @@ async def transcribe_upload(request: Request, file: UploadFile = File(...)):
         started = time.perf_counter()
         try:
             text, count = await asyncio.to_thread(
-                _run_chunked_transcription, wav_path, duration_s, work_dir, cancel_event
+                _run_chunked_transcription, wav_path, duration_s, work_dir, cancel_event, None, selected_mode
             )
             return JSONResponse(
                 {
                     "text": text,
                     "chunks": count,
+                    "mode": selected_mode,
                     "duration_sec": round(duration_s, 2),
                     "elapsed_ms": int((time.perf_counter() - started) * 1000),
                     "job_id": job_id,
@@ -178,6 +186,7 @@ async def transcribe_upload(request: Request, file: UploadFile = File(...)):
                 on_progress=lambda done, total, partial: push(
                     {"type": "chunk_progress", "done": done, "total": total, "text": partial}
                 ),
+                mode=selected_mode,
             )
             push(
                 {
@@ -215,58 +224,132 @@ async def transcribe_upload(request: Request, file: UploadFile = File(...)):
 @app.websocket("/ws/live")
 async def live_stream(ws: WebSocket) -> None:
     await ws.accept()
+    mode = _normalize_mode(ws.query_params.get("mode"))
     work_dir = Path(tempfile.mkdtemp(prefix="fikrah_live_", dir=cfg.tmp_dir))
     full_pcm = bytearray()
     seg_pcm = bytearray()
     stabilizer = LocalAgreementStabilizer()
     seg_id = 0
-    last_decode = 0.0
+    bytes_per_sec = cfg.sample_rate * 2
+    min_bytes = int(cfg.live_min_speech_sec * bytes_per_sec)
+    soft_max_bytes = int(cfg.live_soft_max_sec * bytes_per_sec)
+    hard_max_bytes = int(cfg.live_hard_max_sec * bytes_per_sec)
+    min_commit_bytes = int(1.2 * bytes_per_sec)
     cancel_event = threading.Event()
+    stop_event = asyncio.Event()
+    dirty_event = asyncio.Event()
+    send_lock = asyncio.Lock()
+    refine_queue: asyncio.Queue[tuple[int, bytes, str] | None] = asyncio.Queue()
+    refined_segments: dict[int, str] = {}
+    last_hyp = ""
     started = time.perf_counter()
 
+    async def send_json(payload: dict) -> None:
+        async with send_lock:
+            if not cancel_event.is_set():
+                await ws.send_json(payload)
+
+    def _join_refined() -> str:
+        return " ".join(refined_segments[k].strip() for k in sorted(refined_segments) if refined_segments[k].strip())
+
+    async def commit_and_queue_segment(raw_bytes: bytes, fallback_text: str) -> None:
+        nonlocal seg_id, last_hyp
+        cur_id = seg_id
+        locked = stabilizer.force_commit_all(fallback_text)
+        await send_json({"type": "delta", "seg_id": cur_id, "committed": locked, "tentative": ""})
+        if mode == "nano":
+            if locked:
+                refined_segments[cur_id] = locked
+                await send_json({"type": "refined", "seg_id": cur_id, "text": locked})
+        else:
+            await refine_queue.put((cur_id, raw_bytes, locked))
+        seg_id += 1
+        seg_pcm.clear()
+        stabilizer.reset()
+        last_hyp = ""
+
+    async def refine_worker() -> None:
+        while True:
+            item = await refine_queue.get()
+            if item is None:
+                refine_queue.task_done()
+                break
+            sid, raw_bytes, fallback_text = item
+            try:
+                if cancel_event.is_set():
+                    continue
+                pcm_f32 = pcm16_bytes_to_float32(raw_bytes)
+                text = await asyncio.to_thread(engine.transcribe_refine_pcm, pcm_f32, mode=mode)
+                final_seg = text.strip() or fallback_text.strip()
+                if final_seg:
+                    refined_segments[sid] = final_seg
+                    await send_json({"type": "refined", "seg_id": sid, "text": final_seg})
+            except Exception:
+                if fallback_text.strip():
+                    refined_segments[sid] = fallback_text.strip()
+                    await send_json({"type": "refined", "seg_id": sid, "text": fallback_text.strip()})
+            finally:
+                refine_queue.task_done()
+
+    async def decode_worker() -> None:
+        nonlocal last_hyp
+        interval_s = max(0.15, cfg.live_decode_interval_ms / 1000.0)
+        while not stop_event.is_set() and not cancel_event.is_set():
+            try:
+                await asyncio.wait_for(dirty_event.wait(), timeout=interval_s)
+            except asyncio.TimeoutError:
+                pass
+            dirty_event.clear()
+            if stop_event.is_set() or cancel_event.is_set():
+                break
+            if len(seg_pcm) < min_bytes:
+                continue
+            snapshot = bytes(seg_pcm)
+            pcm_f32 = pcm16_bytes_to_float32(snapshot)
+            silence_s = await asyncio.to_thread(engine.trailing_silence_sec, pcm_f32)
+            natural_pause = len(snapshot) >= min_commit_bytes and silence_s >= cfg.live_pause_commit_sec
+            soft_break = len(snapshot) >= soft_max_bytes and silence_s >= 0.25
+            hard_break = len(snapshot) >= hard_max_bytes
+            if natural_pause or soft_break or hard_break:
+                if last_hyp or len(snapshot) >= min_commit_bytes:
+                    await commit_and_queue_segment(snapshot, last_hyp)
+                continue
+            if silence_s < 0.9 or not last_hyp:
+                hyp = await asyncio.to_thread(engine.transcribe_live_pcm, pcm_f32, mode=mode)
+                if hyp:
+                    last_hyp = hyp
+                    committed, tentative = stabilizer.update(hyp)
+                    await send_json(
+                        {
+                            "type": "delta",
+                            "seg_id": seg_id,
+                            "committed": committed,
+                            "tentative": tentative,
+                        }
+                    )
+            await asyncio.sleep(interval_s)
+
+    refiner_task = asyncio.create_task(refine_worker())
+    decoder_task = asyncio.create_task(decode_worker())
     try:
-        await ws.send_json(
+        await send_json(
             {
                 "type": "ready",
                 "live_device": engine.live_device,
                 "refine_device": engine.refine_device,
+                "mode": mode,
             }
         )
         while True:
             msg = await ws.receive()
             if msg["type"] == "websocket.disconnect":
+                cancel_event.set()
                 break
             if "bytes" in msg and msg["bytes"]:
                 data = msg["bytes"]
                 full_pcm.extend(data)
                 seg_pcm.extend(data)
-                # Cap rolling live window at 22s; longer utterances roll into next segment.
-                min_bytes = int(cfg.live_min_speech_sec * cfg.sample_rate * 2)
-                max_seg_bytes = int(22.0 * cfg.sample_rate * 2)
-                now = time.monotonic()
-                if len(seg_pcm) >= min_bytes and (now - last_decode) * 1000 >= cfg.live_decode_interval_ms:
-                    last_decode = now
-                    pcm_f32 = pcm16_bytes_to_float32(bytes(seg_pcm))
-                    if await asyncio.to_thread(engine.has_recent_speech, pcm_f32):
-                        hyp = await asyncio.to_thread(engine.transcribe_live_pcm, pcm_f32)
-                        committed, tentative = stabilizer.update(hyp)
-                        await ws.send_json(
-                            {
-                                "type": "delta",
-                                "seg_id": seg_id,
-                                "committed": committed,
-                                "tentative": tentative,
-                            }
-                        )
-                if len(seg_pcm) >= max_seg_bytes:
-                    seg_wav = work_dir / f"seg_{seg_id}.wav"
-                    await asyncio.to_thread(write_pcm16_wav, bytes(seg_pcm), seg_wav)
-                    seg_text = await asyncio.to_thread(engine.transcribe_refine_wav, seg_wav)
-                    seg_wav.unlink(missing_ok=True)
-                    await ws.send_json({"type": "refined", "seg_id": seg_id, "text": seg_text})
-                    seg_id += 1
-                    seg_pcm.clear()
-                    stabilizer.reset()
+                dirty_event.set()
             elif "text" in msg and msg["text"]:
                 try:
                     cmd = json.loads(msg["text"]).get("cmd")
@@ -277,31 +360,30 @@ async def live_stream(ws: WebSocket) -> None:
                     engine.cancel_active()
                     break
                 if cmd == "stop":
+                    stop_event.set()
+                    dirty_event.set()
+                    await decoder_task
                     if not full_pcm:
-                        await ws.send_json({"type": "final", "text": "", "duration_sec": 0.0, "elapsed_ms": 0})
+                        await send_json({"type": "final", "text": "", "duration_sec": 0.0, "elapsed_ms": 0})
                         break
-                    full_wav = work_dir / "session_full.wav"
-                    duration_s = await asyncio.to_thread(write_pcm16_wav, bytes(full_pcm), full_wav)
-                    loop = asyncio.get_running_loop()
-
-                    def emit_progress(done: int, total: int, partial: str) -> None:
-                        asyncio.run_coroutine_threadsafe(
-                            ws.send_json({"type": "chunk_progress", "done": done, "total": total, "text": partial}),
-                            loop,
+                    if len(seg_pcm) >= int(0.2 * bytes_per_sec):
+                        await commit_and_queue_segment(bytes(seg_pcm), last_hyp)
+                    await refine_queue.put(None)
+                    await refine_queue.join()
+                    await refiner_task
+                    final_text = _join_refined()
+                    if not final_text and len(full_pcm) >= int(0.2 * bytes_per_sec):
+                        full_wav = work_dir / "session_full.wav"
+                        duration_s = await asyncio.to_thread(write_pcm16_wav, bytes(full_pcm), full_wav)
+                        final_text, _ = await asyncio.to_thread(
+                            _run_chunked_transcription, full_wav, duration_s, work_dir, cancel_event, None, mode
                         )
-
-                    text, _ = await asyncio.to_thread(
-                        _run_chunked_transcription,
-                        full_wav,
-                        duration_s,
-                        work_dir,
-                        cancel_event,
-                        on_progress=emit_progress,
-                    )
-                    await ws.send_json(
+                    else:
+                        duration_s = len(full_pcm) / float(bytes_per_sec)
+                    await send_json(
                         {
                             "type": "final",
-                            "text": text,
+                            "text": final_text,
                             "duration_sec": round(duration_s, 2),
                             "elapsed_ms": int((time.perf_counter() - started) * 1000),
                         }
@@ -311,8 +393,19 @@ async def live_stream(ws: WebSocket) -> None:
         cancel_event.set()
     except Exception as err:
         try:
-            await ws.send_json({"type": "error", "code": "live_error", "message": str(err)})
+            await send_json({"type": "error", "code": "live_error", "message": str(err)})
         except Exception:
             pass
     finally:
+        stop_event.set()
+        dirty_event.set()
+        if not decoder_task.done():
+            decoder_task.cancel()
+        if not refiner_task.done():
+            try:
+                refine_queue.put_nowait(None)
+            except asyncio.QueueFull:
+                pass
+            refiner_task.cancel()
+        await asyncio.gather(decoder_task, refiner_task, return_exceptions=True)
         shutil.rmtree(work_dir, ignore_errors=True)

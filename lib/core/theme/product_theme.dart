@@ -85,10 +85,16 @@ ThemeData buildProductTheme(Brightness brightness) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: c.text,
-      contentTextStyle: TextStyle(fontFamily: RdTokens.family, fontSize: 15, color: c.bg, height: 1.6),
-      actionTextColor: c.bg,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      backgroundColor: c.dark ? c.surface2 : c.surface,
+      contentTextStyle: TextStyle(fontFamily: RdTokens.family, fontSize: 14, color: c.text, height: 1.5),
+      actionTextColor: c.lime,
+      closeIconColor: c.muted,
+      showCloseIcon: true,
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: c.line),
+      ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16) + const EdgeInsets.only(bottom: 84),
     ),
     dialogTheme: DialogThemeData(

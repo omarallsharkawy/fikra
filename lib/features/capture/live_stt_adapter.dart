@@ -25,6 +25,7 @@ class LaptopLiveAudioBridge {
 
   Future<void> start(
     String serverUrl, {
+    String mode = 'hybrid',
     required void Function(LiveSttEvent event) onEvent,
   }) async {
     final status = await permission();
@@ -34,7 +35,7 @@ class LaptopLiveAudioBridge {
     if (!status.isGranted) {
       throw const ProductFailure(FailureKind.validation, field: 'microphone');
     }
-    final transport = await client.openLive(serverUrl);
+    final transport = await client.openLive(serverUrl, mode: mode);
     _transport = transport;
     _evtSub = transport.events.listen(onEvent);
 

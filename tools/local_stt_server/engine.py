@@ -174,6 +174,29 @@ class TranscribeEngine:
             if seg.end_sample > seg.start_sample
         ]
 
+    def trailing_silence_sec(self, pcm_f32: array.array) -> float:
+        """Returns seconds elapsed since the last detected speech in the trailing 2.5s window."""
+        if not pcm_f32:
+            return 0.0
+        window_n = min(len(pcm_f32), int(self.cfg.sample_rate * 2.5))
+        tail = pcm_f32[-window_n:]
+        if self._vad_session is not None:
+            with self._lock:
+                res = self._vad_session.run(tail, min_speech_ms=100, min_silence_ms=160)
+            if not res.segments:
+                return window_n / float(self.cfg.sample_rate)
+            last_end = max(seg.end_sample for seg in res.segments)
+            return max(0.0, (window_n - last_end) / float(self.cfg.sample_rate))
+        # RMS fallback split into 100ms frames.
+        frame = int(self.cfg.sample_rate * 0.1)
+        for end in range(window_n, 0, -frame):
+            start = max(0, end - frame)
+            seg = tail[start:end]
+            rms = (sum(x * x for x in seg) / len(seg)) ** 0.5
+            if rms >= 0.008:
+                return (window_n - end) / float(self.cfg.sample_rate)
+        return window_n / float(self.cfg.sample_rate)
+
     def has_recent_speech(self, pcm_f32: array.array) -> bool:
         """Fast speech check on the trailing live window to avoid decoding pure silence."""
         if not pcm_f32:
@@ -181,36 +204,53 @@ class TranscribeEngine:
         tail = pcm_f32[-min(len(pcm_f32), 16000) :]
         if self._vad_session is not None:
             with self._lock:
-                res = self._vad_session.run(tail, min_speech_ms=120, min_silence_ms=200)
+                res = self._vad_session.run(tail, min_speech_ms=100, min_silence_ms=180)
             return len(res.segments) > 0
         rms = (sum(x * x for x in tail) / len(tail)) ** 0.5
         return rms >= 0.008
 
-    def transcribe_live_pcm(self, pcm_f32: array.array) -> str:
-        """Ultra-fast live pass on Cohere 2.0 Nano (CUDA ~27-40ms)."""
-        session = self._live_session or self._refine_session
+    def transcribe_live_pcm(self, pcm_f32: array.array, *, mode: str = "hybrid") -> str:
+        """Ultra-fast live pass on Cohere 2.0 Nano (CUDA ~27-40ms) or 2B when mode='2b'."""
+        if mode == "2b":
+            session = self._refine_session or self._live_session
+            style = "default"
+        else:
+            session = self._live_session or self._refine_session
+            style = "clean" if session is self._live_session else "default"
         if session is None or len(pcm_f32) < 2400:
             return ""
         with self._lock:
             res = session.run(
                 pcm_f32,
                 language=self.cfg.language,
-                transcript_style="clean" if session is self._live_session else "default",
+                transcript_style=style,
                 timestamps="none",
             )
         return clean_transcript(res.text)
 
-    def transcribe_refine_wav(self, wav_path: Path) -> str:
-        """High-accuracy Arabic + English code-switching pass on Cohere Arabic 2B Q8_0."""
-        session = self._refine_session or self._live_session
-        if session is None:
-            raise RuntimeError("No STT model loaded.")
-        pcm, _ = read_wav_float32(wav_path)
-        if len(pcm) < 1600:
+    def transcribe_refine_pcm(self, pcm_f32: array.array, *, mode: str = "hybrid") -> str:
+        """High-accuracy Arabic + English pass directly from float32 PCM (avoids disk WAV I/O)."""
+        if mode == "nano":
+            session = self._live_session or self._refine_session
+            style = "clean" if session is self._live_session else "default"
+        else:
+            session = self._refine_session or self._live_session
+            style = "default"
+        if session is None or len(pcm_f32) < 1600:
             return ""
         with self._lock:
-            res = session.run(pcm, language=self.cfg.language, timestamps="none")
+            res = session.run(
+                pcm_f32,
+                language=self.cfg.language,
+                transcript_style=style,
+                timestamps="none",
+            )
         return clean_transcript(res.text)
+
+    def transcribe_refine_wav(self, wav_path: Path, *, mode: str = "hybrid") -> str:
+        """High-accuracy Arabic + English code-switching pass on Cohere Arabic 2B Q8_0."""
+        pcm, _ = read_wav_float32(wav_path)
+        return self.transcribe_refine_pcm(pcm, mode=mode)
 
     def cancel_active(self) -> None:
         if self.active_cancel_event is not None:

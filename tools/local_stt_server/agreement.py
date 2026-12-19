@@ -41,6 +41,13 @@ class LocalAgreementStabilizer:
         self._committed_words.clear()
         self._prev_words.clear()
 
+    def force_commit_all(self, fallback_text: str = "") -> str:
+        """Locks the latest hypothesis words when a natural pause finishes an utterance."""
+        source = self._prev_words or split_words(fallback_text)
+        if len(source) > len(self._committed_words):
+            self._committed_words = list(source)
+        return self.committed
+
     def update(self, hypothesis: str) -> tuple[str, str]:
         """Feeds the latest full-utterance hypothesis and returns (committed, tentative)."""
         current = split_words(hypothesis)
@@ -50,23 +57,34 @@ class LocalAgreementStabilizer:
         prev = self._prev_words
         self._prev_words = current
 
-        # Find longest common normalized prefix between previous and current decode.
+        # Find longest common normalized prefix across consecutive passes,
+        # allowing a single minor spelling/prefix drift when the following word agrees
+        # so Arabic hamza/prefix tweaks do not freeze the whole sentence as tentative.
         common_len = 0
-        for a, b in zip(prev, current):
-            if normalize_token(a) == normalize_token(b) and normalize_token(a):
-                common_len += 1
-            else:
-                break
+        limit = min(len(prev), len(current))
+        i = 0
+        while i < limit:
+            na = normalize_token(prev[i])
+            nb = normalize_token(current[i])
+            if na and na == nb:
+                common_len = i + 1
+                i += 1
+                continue
+            if i + 1 < limit:
+                next_a = normalize_token(prev[i + 1])
+                next_b = normalize_token(current[i + 1])
+                if next_a and next_a == next_b and (na.endswith(nb) or nb.endswith(na)):
+                    common_len = i + 2
+                    i += 2
+                    continue
+            break
 
         # Advance committed prefix monotonically only when two passes agree further.
         if common_len > len(self._committed_words):
             self._committed_words = current[:common_len]
 
         committed_count = len(self._committed_words)
-        # Skip already-committed words when extracting tentative tail from current.
-        tail_start = committed_count
         if len(current) < committed_count:
             return self.committed, ""
-        # Guard against minor rewrites inside the last word boundary.
-        tentative = " ".join(current[tail_start:])
+        tentative = " ".join(current[committed_count:])
         return self.committed, tentative

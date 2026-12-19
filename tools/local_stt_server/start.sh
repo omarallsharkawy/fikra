@@ -31,13 +31,22 @@ if command -v adb >/dev/null 2>&1; then
 fi
 
 if [[ "${1:-}" == "--free-vram" ]]; then
-  LLAMA_PID="$(pgrep -f 'llama-server.*Gemma' || true)"
-  if [[ -n "$LLAMA_PID" ]]; then
-    echo "Found llama-server holding VRAM (PID: $LLAMA_PID)."
-    read -r -p "Stop it so Cohere Arabic 2B can run on CUDA? [y/N] " ans
+  if systemctl --user is-active --quiet neural-llama.service 2>/dev/null; then
+    echo "Found neural-llama.service holding VRAM."
+    read -r -p "Stop neural-llama.service so Cohere Arabic 2B can run on CUDA? [y/N] " ans
     if [[ "$ans" =~ ^[Yy]$ ]]; then
-      kill "$LLAMA_PID"
+      systemctl --user stop neural-llama.service
       sleep 2
+    fi
+  else
+    LLAMA_PID="$(pgrep -f 'llama-server.*Gemma' || true)"
+    if [[ -n "$LLAMA_PID" ]]; then
+      echo "Found llama-server holding VRAM (PID: $LLAMA_PID)."
+      read -r -p "Stop it so Cohere Arabic 2B can run on CUDA? [y/N] " ans
+      if [[ "$ans" =~ ^[Yy]$ ]]; then
+        kill "$LLAMA_PID"
+        sleep 2
+      fi
     fi
   fi
 fi

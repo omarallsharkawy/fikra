@@ -156,6 +156,12 @@ class _IconPainter extends CustomPainter {
         line(12, 18, 12, 21);
       case 'file':
         path(const [Offset(6, 3), Offset(14, 3), Offset(18, 7), Offset(18, 21), Offset(6, 21)], close: true);
+      case 'wave':
+        line(4, 10, 4, 14);
+        line(8, 6, 8, 18);
+        line(12, 3, 12, 21);
+        line(16, 7, 16, 17);
+        line(20, 10, 20, 14);
       case 'tag':
         path(const [Offset(3, 12), Offset(3, 3), Offset(12, 3), Offset(21, 12), Offset(12, 21)], close: true);
       case 'x':

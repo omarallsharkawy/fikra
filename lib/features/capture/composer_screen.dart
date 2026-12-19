@@ -11,10 +11,12 @@ import '../../app/product_state_providers.dart';
 import '../../app/providers.dart';
 import '../../core/format.dart';
 import '../../core/theme/redesign_tokens.dart';
+import '../../core/widgets/redesign_segments.dart';
 import '../../core/widgets/redesign_widgets.dart';
 import '../../core/widgets/smart_input.dart';
 import '../../core/widgets/smart_text.dart';
 import '../../data/product/models.dart';
+import '../../data/product/stt/laptop_stt_client.dart';
 import '../../l10n/localizations.dart';
 import '../workspace/product_widgets.dart';
 import '../workspace/tag_picker.dart';
@@ -32,6 +34,10 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
   ProductRuntime? _runtime;
   Object? _usedClip;
   bool _transcribing = false;
+  bool? _useLocalOverride;
+  String _localMode = 'hybrid';
+  ({String previous, String snippet})? _undoBanner;
+  Timer? _undoBannerTimer;
   LaptopLiveDictationController? _laptopStt;
 
   LaptopLiveDictationController _ensureLaptopStt() => _laptopStt ??= LaptopLiveDictationController(
@@ -40,26 +46,41 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
     createRecorder: ref.read(audioRecorderFactoryProvider),
   );
 
+  void _dismissUndoBanner() {
+    _undoBannerTimer?.cancel();
+    _undoBannerTimer = null;
+    if (mounted && _undoBanner != null) setState(() => _undoBanner = null);
+  }
+
   void _appendTranscript(ProductRuntime r, String text) {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
     final previous = r.workspace.draft.content;
     r.workspace.updateDraft(content: previous.trim().isEmpty ? trimmed : '$previous\n\n$trimmed');
+    unawaited(r.workspace.flushDraft());
+    _undoBannerTimer?.cancel();
     if (mounted) {
-      final messenger = ScaffoldMessenger.of(context);
-      messenger.hideCurrentSnackBar();
-      messenger.showSnackBar(
-        SnackBar(
-          content: SmartText(trimmed.length > 48 ? '${trimmed.substring(0, 48)}…' : trimmed),
-          behavior: SnackBarBehavior.floating,
-          action: SnackBarAction(
-            label: context.l10n.rdCancel,
-            onPressed: () => r.workspace.updateDraft(content: previous),
-          ),
-        ),
-      );
+      setState(() {
+        _undoBanner = (
+          previous: previous,
+          snippet: trimmed.length > 42 ? '${trimmed.substring(0, 42)}…' : trimmed,
+        );
+      });
+      _undoBannerTimer = Timer(const Duration(seconds: 6), _dismissUndoBanner);
     }
   }
+
+  Future<void> _openEnginePicker(BuildContext context, bool currentLocal, String serverUrl) => rdSheet<void>(
+    context,
+    child: _SttEngineSheet(
+      useLocal: currentLocal,
+      localMode: _localMode,
+      serverUrl: serverUrl,
+      client: ref.read(laptopSttClientProvider),
+      onSelectEngine: (nextLocal) => setState(() => _useLocalOverride = nextLocal),
+      onSelectMode: (nextMode) => setState(() => _localMode = nextMode),
+    ),
+  );
   void _consume(ProductRuntime r) {
     final c = r.capture, w = r.workspace;
     if (c.state != CaptureState.review ||
@@ -72,7 +93,10 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
     }
     _usedClip = c.clip;
     final text = c.transcript.trim(), previous = w.draft.content;
-    if (text.isNotEmpty) w.updateDraft(content: previous.trim().isEmpty ? text : '$previous\n\n$text');
+    if (text.isNotEmpty) {
+      w.updateDraft(content: previous.trim().isEmpty ? text : '$previous\n\n$text');
+      unawaited(w.flushDraft());
+    }
   }
 
   Future<void> _transcribe(ProductRuntime r) async {
@@ -89,8 +113,20 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
     }
   }
 
+  void _preserveActiveLiveText(ProductRuntime r) {
+    final stt = _laptopStt;
+    if (stt == null) return;
+    final leftover = stt.fullPreviewText;
+    if (leftover.isNotEmpty && (stt.active || stt.phase == LaptopDictationPhase.error)) {
+      _appendTranscript(r, leftover);
+    }
+    if (stt.active) unawaited(stt.cancel());
+  }
+
   Future<void> _close(ProductRuntime r) async {
     final scope = r.workspace.scope;
+    _dismissUndoBanner();
+    _preserveActiveLiveText(r);
     unawaited(r.workspace.flushDraft());
     await r.capture.close();
     if (mounted && scope == r.workspace.scope && identical(_runtime, r)) ComposerNavigation.closeOf(context);
@@ -98,6 +134,7 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
 
   @override
   void dispose() {
+    _undoBannerTimer?.cancel();
     _laptopStt?.dispose();
     final r = _runtime;
     if (r != null) {
@@ -152,25 +189,34 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
       final problem = w.failure ?? w.attemptFailure;
 
       final sttSettings = ref.watch(laptopSttSettingsProvider);
-      final laptopStt = sttSettings.enabled ? _ensureLaptopStt() : _laptopStt;
+      final useLocal = _useLocalOverride ?? sttSettings.enabled;
+      final laptopStt = useLocal ? _ensureLaptopStt() : _laptopStt;
       VoidCallback? onStartVoice;
       VoidCallback? onPickAudio;
-      if (sttSettings.enabled && laptopStt != null) {
+      if (useLocal && laptopStt != null) {
         onStartVoice = () => unawaited(
-          laptopStt.startLive(sttSettings.url, onFinal: (text) => _appendTranscript(r, text)),
+          laptopStt.startLive(
+            sttSettings.url,
+            mode: _localMode,
+            onFinal: (text) => _appendTranscript(r, text),
+          ),
         );
         onPickAudio = () => unawaited(
-          laptopStt.pickAudioAndTranscribe(sttSettings.url, onFinal: (text) => _appendTranscript(r, text)),
+          laptopStt.pickAudioAndTranscribe(
+            sttSettings.url,
+            mode: _localMode,
+            onFinal: (text) => _appendTranscript(r, text),
+          ),
         );
       }
 
       return PopScope(
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) {
+            _undoBannerTimer?.cancel();
+            _preserveActiveLiveText(r);
             unawaited(w.flushDraft());
             unawaited(c.close());
-            final stt = _laptopStt;
-            if (stt != null && stt.active) unawaited(stt.cancel());
           }
         },
         child: Scaffold(
@@ -178,7 +224,15 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
           body: SafeArea(
             child: Column(
               children: [
-                if (!compact) _ComposerTopBar(runtime: r, locked: locked, onClose: () => _close(r)),
+                if (!compact)
+                  _ComposerTopBar(
+                    runtime: r,
+                    locked: locked,
+                    useLocal: useLocal,
+                    localMode: _localMode,
+                    onClose: () => _close(r),
+                    onPickEngine: () => _openEnginePicker(context, useLocal, sttSettings.url),
+                  ),
                 Expanded(
                   key: const ValueKey('capture-editor-viewport'),
                   child: _ComposerBody(
@@ -188,9 +242,28 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
                     attemptProject: attemptProject,
                     problem: problem,
                     onTranscribe: () => _transcribe(r),
-                    laptopStt: sttSettings.enabled ? laptopStt : null,
+                    laptopStt: useLocal ? laptopStt : null,
+                    onKeepUnsaved: useLocal && laptopStt != null
+                        ? () {
+                            final saved = laptopStt.takeUnsavedText();
+                            if (saved.isNotEmpty) _appendTranscript(r, saved);
+                          }
+                        : null,
                   ),
                 ),
+                if (_undoBanner != null && !compact)
+                  _TranscriptUndoBanner(
+                    snippet: _undoBanner!.snippet,
+                    onUndo: () {
+                      final prev = _undoBanner?.previous;
+                      _dismissUndoBanner();
+                      if (prev != null) {
+                        r.workspace.updateDraft(content: prev);
+                        unawaited(r.workspace.flushDraft());
+                      }
+                    },
+                    onDismiss: _dismissUndoBanner,
+                  ),
                 if (!keyboard)
                   _ComposerToolStrip(
                     runtime: r,
@@ -198,7 +271,7 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
                     onPickTags: () => _pickTags(r),
                     onStartLaptopVoice: onStartVoice,
                     onPickAudioFile: onPickAudio,
-                    laptopSttActive: sttSettings.enabled && (laptopStt?.active ?? false),
+                    laptopSttActive: useLocal && (laptopStt?.active ?? false),
                   ),
                 _ComposerSaveBar(
                   runtime: r,
@@ -209,6 +282,7 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
                   onClose: () => _close(r),
                   onPickTags: () => _pickTags(r),
                   onSave: () => _saveNote(r),
+                  onStartMic: onStartVoice ?? c.start,
                   saveLabel: w.pendingAttempt == null
                       ? l.rdSave
                       : keyboard
@@ -225,20 +299,43 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
 }
 
 class _ComposerTopBar extends StatelessWidget {
-  const _ComposerTopBar({required this.runtime, required this.locked, required this.onClose});
+  const _ComposerTopBar({
+    required this.runtime,
+    required this.locked,
+    required this.useLocal,
+    required this.localMode,
+    required this.onClose,
+    required this.onPickEngine,
+  });
   final ProductRuntime runtime;
-  final bool locked;
-  final VoidCallback onClose;
+  final bool locked, useLocal;
+  final String localMode;
+  final VoidCallback onClose, onPickEngine;
 
   @override
   Widget build(BuildContext context) {
     final w = runtime.workspace, l = context.l10n;
+    final engineLabel = useLocal
+        ? switch (localMode) {
+            'nano' => 'Local · Nano ▾',
+            '2b' => 'Local · 2B ▾',
+            _ => 'Local ▾',
+          }
+        : 'Cloud ▾';
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 10),
       child: Row(
+        spacing: 8,
         children: [
           RdIconButton('x', key: const ValueKey('composer-close'), label: l.rdCancel, onPressed: onClose),
           const Spacer(),
+          RdChip(
+            engineLabel,
+            key: const ValueKey('composer-stt-engine'),
+            small: true,
+            selected: useLocal,
+            onPressed: locked ? null : onPickEngine,
+          ),
           ValueListenableBuilder<int>(
             valueListenable: w.draftListenable,
             builder: (context, _, _) => w.draft.titleVisible
@@ -267,6 +364,7 @@ class _ComposerBody extends StatelessWidget {
     required this.problem,
     required this.onTranscribe,
     this.laptopStt,
+    this.onKeepUnsaved,
   });
   final ProductRuntime runtime;
   final bool locked, wrongProject;
@@ -274,6 +372,7 @@ class _ComposerBody extends StatelessWidget {
   final ProductFailure? problem;
   final VoidCallback onTranscribe;
   final LaptopLiveDictationController? laptopStt;
+  final VoidCallback? onKeepUnsaved;
 
   @override
   Widget build(BuildContext context) {
@@ -346,6 +445,7 @@ class _ComposerBody extends StatelessWidget {
               controller: laptopStt!,
               onStop: () => unawaited(laptopStt!.stopAndRefine()),
               onCancel: () => unawaited(laptopStt!.cancel()),
+              onKeepUnsaved: onKeepUnsaved,
             ),
           ),
         if (c.failure != null) ProductFailureView(c.failure!, onOpenSettings: openAppSettings),
@@ -470,7 +570,7 @@ class _ComposerToolStrip extends StatelessWidget {
               if (onPickAudioFile != null)
                 _CaptureTool(
                   'Audio',
-                  icon: 'file',
+                  icon: 'wave',
                   key: const ValueKey('import-long-audio'),
                   onPressed: locked || c.active || laptopSttActive ? null : onPickAudioFile,
                 ),
@@ -483,7 +583,18 @@ class _ComposerToolStrip extends StatelessWidget {
             );
             return MediaQuery.textScalerOf(context).scale(13) > 18 || constraints.maxWidth < 288
                 ? Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [...tools, count])
-                : Row(spacing: 8, children: [...tools, const Spacer(), count]);
+                : Row(
+                    spacing: 8,
+                    children: [
+                      Expanded(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(spacing: 8, children: tools),
+                        ),
+                      ),
+                      count,
+                    ],
+                  );
           },
         ),
       ),
@@ -502,11 +613,12 @@ class _ComposerSaveBar extends StatelessWidget {
     required this.onClose,
     required this.onPickTags,
     required this.onSave,
+    required this.onStartMic,
   });
   final ProductRuntime runtime;
   final bool locked, keyboard, compact, wrongProject;
   final String saveLabel;
-  final VoidCallback onClose, onPickTags, onSave;
+  final VoidCallback onClose, onPickTags, onSave, onStartMic;
 
   @override
   Widget build(BuildContext context) {
@@ -551,7 +663,7 @@ class _ComposerSaveBar extends StatelessWidget {
                 children: [
                   if (compact)
                     RdIconButton('x', key: const ValueKey('composer-close'), label: l.rdCancel, onPressed: onClose),
-                  RdIconButton('mic', label: l.rdVoice, onPressed: locked || c.active || c.pickingPdf ? null : c.start),
+                  RdIconButton('mic', label: l.rdVoice, onPressed: locked || c.active || c.pickingPdf ? null : onStartMic),
                   RdIconButton('file', label: l.rdPdf, onPressed: c.pickingPdf || c.active ? null : c.pickPdf),
                   RdIconButton('tag', label: l.rdTag, onPressed: locked || runtime.tags.loading ? null : onPickTags),
                   Expanded(child: save),
@@ -714,4 +826,175 @@ class _VoiceWaveState extends State<_VoiceWave> with SingleTickerProviderStateMi
     ),
   ),
   );
+}
+
+class _TranscriptUndoBanner extends StatelessWidget {
+  const _TranscriptUndoBanner({
+    required this.snippet,
+    required this.onUndo,
+    required this.onDismiss,
+  });
+  final String snippet;
+  final VoidCallback onUndo;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.rd;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+      child: Material(
+        key: const ValueKey('composer-transcript-banner'),
+        color: c.surface2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: c.line),
+        ),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 4, 6),
+          child: Row(
+            spacing: 6,
+            children: [
+              Icon(Icons.check_circle_outline, size: 16, color: c.lime),
+              Expanded(
+                child: RdText(snippet, size: 12, color: c.text, lines: 1),
+              ),
+              TextButton(
+                key: const ValueKey('composer-transcript-undo'),
+                onPressed: onUndo,
+                style: TextButton.styleFrom(
+                  foregroundColor: c.lime,
+                  minimumSize: const Size(44, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: RdText(context.l10n.rdUndo, size: 12, weight: FontWeight.w600, color: c.lime),
+              ),
+              IconButton(
+                key: const ValueKey('composer-transcript-hide'),
+                tooltip: context.l10n.rdDismiss,
+                onPressed: onDismiss,
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                padding: EdgeInsets.zero,
+                icon: Icon(Icons.close, size: 16, color: c.muted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SttEngineSheet extends StatefulWidget {
+  const _SttEngineSheet({
+    required this.useLocal,
+    required this.localMode,
+    required this.serverUrl,
+    required this.client,
+    required this.onSelectEngine,
+    required this.onSelectMode,
+  });
+  final bool useLocal;
+  final String localMode;
+  final String serverUrl;
+  final LaptopSttClient client;
+  final ValueChanged<bool> onSelectEngine;
+  final ValueChanged<String> onSelectMode;
+
+  @override
+  State<_SttEngineSheet> createState() => _SttEngineSheetState();
+}
+
+class _SttEngineSheetState extends State<_SttEngineSheet> {
+  late bool _useLocal = widget.useLocal;
+  late String _mode = widget.localMode;
+  bool _checking = false;
+  String? _status;
+  bool _ok = false;
+
+  Future<void> _checkServer() async {
+    setState(() {
+      _checking = true;
+      _status = null;
+    });
+    try {
+      final res = await widget.client.health(widget.serverUrl);
+      if (!mounted) return;
+      final vram = res.vramFreeMb == null ? '' : ' · ${res.vramFreeMb} MiB free';
+      setState(() {
+        _ok = res.ok;
+        _status = res.ok
+            ? 'Nano ${res.liveDevice.toUpperCase()} · 2B ${res.refineDevice.toUpperCase()}$vram'
+            : 'Server online, check models';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _ok = false;
+        _status = 'Laptop STT offline — start server & adb reverse';
+      });
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.rd;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        const RdText('Speech engine for this note', size: 17, weight: FontWeight.w700),
+        RdText(
+          'Switch between Cloud API and your laptop GPU right here. Default stays in Me → Settings.',
+          size: 13,
+          color: c.muted,
+        ),
+        RdSegments<bool>(
+          values: const {false: 'Cloud API', true: 'Local (Laptop)'},
+          selected: _useLocal,
+          onChanged: (value) {
+            setState(() => _useLocal = value);
+            widget.onSelectEngine(value);
+          },
+        ),
+        if (!_useLocal)
+          RdText(
+            'Uses the FIKRAH Cloud API (60s clip max, works anywhere without your laptop).',
+            size: 12,
+            color: c.muted,
+          )
+        else ...[
+          const RdText('Local model mode', size: 13, weight: FontWeight.w600),
+          RdSegments<String>(
+            values: const {'hybrid': 'Hybrid', 'nano': 'Nano fast', '2b': 'Cohere 2B'},
+            selected: _mode,
+            onChanged: (value) {
+              setState(() => _mode = value);
+              widget.onSelectMode(value);
+            },
+          ),
+          RdText(
+            switch (_mode) {
+              'nano' => 'Cohere 2.0 Nano only (~30ms, fastest live preview).',
+              '2b' => 'Cohere Arabic 2B only (max Arabic+EN accuracy on CUDA).',
+              _ => 'Nano live captions + automatic Cohere 2B CUDA refinement.',
+            },
+            size: 12,
+            color: c.muted,
+          ),
+          RdButton(
+            _checking ? 'Checking...' : 'Check laptop server',
+            primary: false,
+            onPressed: _checking ? null : _checkServer,
+          ),
+          if (_status != null)
+            RdText(_status!, size: 12, color: _ok ? c.green : c.red),
+        ],
+      ],
+    );
+  }
 }

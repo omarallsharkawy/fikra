@@ -35,6 +35,7 @@ class LaptopLiveDictationController extends ChangeNotifier {
   String tentativeText = '';
   String? errorMessage;
   String deviceBadge = '';
+  bool minimized = false;
   int chunkDone = 0;
   int chunkTotal = 0;
   final Map<int, String> _segments = {};
@@ -44,6 +45,26 @@ class LaptopLiveDictationController extends ChangeNotifier {
       phase == LaptopDictationPhase.listening ||
       phase == LaptopDictationPhase.refining ||
       phase == LaptopDictationPhase.uploading;
+
+  String get fullPreviewText => '$committedText $tentativeText'.trim();
+
+  void toggleMinimized() {
+    minimized = !minimized;
+    _emit();
+  }
+
+  /// Takes any unsaved preview text (e.g. after an error or disconnect) and resets the panel.
+  String takeUnsavedText() {
+    final saved = fullPreviewText;
+    _segments.clear();
+    committedText = '';
+    tentativeText = '';
+    errorMessage = null;
+    minimized = false;
+    phase = LaptopDictationPhase.idle;
+    _emit();
+    return saved;
+  }
 
   void _emit() {
     if (!_disposed) notifyListeners();
@@ -98,6 +119,7 @@ class LaptopLiveDictationController extends ChangeNotifier {
         _onFinalCallback = null;
         unawaited(_bridge?.cancel());
         _bridge = null;
+        minimized = false;
         _emit();
         if (merged.isNotEmpty) cb?.call(merged);
       case LiveSttError(:final message):
@@ -117,12 +139,17 @@ class LaptopLiveDictationController extends ChangeNotifier {
     _handleEvent(event);
   }
 
-  Future<void> startLive(String serverUrl, {required void Function(String text) onFinal}) async {
+  Future<void> startLive(
+    String serverUrl, {
+    String mode = 'hybrid',
+    required void Function(String text) onFinal,
+  }) async {
     if (active) return;
     _segments.clear();
     committedText = '';
     tentativeText = '';
     errorMessage = null;
+    minimized = false;
     chunkDone = 0;
     chunkTotal = 0;
     deviceBadge = '';
@@ -137,7 +164,7 @@ class LaptopLiveDictationController extends ChangeNotifier {
     );
     _bridge = bridge;
     try {
-      await bridge.start(serverUrl, onEvent: _handleEvent);
+      await bridge.start(serverUrl, mode: mode, onEvent: _handleEvent);
       if (_disposed) return;
       if (phase == LaptopDictationPhase.connecting) {
         phase = LaptopDictationPhase.listening;
@@ -164,7 +191,11 @@ class LaptopLiveDictationController extends ChangeNotifier {
     await bridge.stopMicAndRequestRefine();
   }
 
-  Future<void> pickAudioAndTranscribe(String serverUrl, {required void Function(String text) onFinal}) async {
+  Future<void> pickAudioAndTranscribe(
+    String serverUrl, {
+    String mode = 'hybrid',
+    required void Function(String text) onFinal,
+  }) async {
     if (active) return;
     final picked = await FilePicker.pickFiles(
       type: FileType.custom,
@@ -188,6 +219,7 @@ class LaptopLiveDictationController extends ChangeNotifier {
     committedText = '';
     tentativeText = '';
     errorMessage = null;
+    minimized = false;
     chunkDone = 0;
     chunkTotal = 0;
     phase = LaptopDictationPhase.uploading;
@@ -199,6 +231,7 @@ class LaptopLiveDictationController extends ChangeNotifier {
       final result = await client.transcribeFile(
         serverUrl,
         RecordedClip(file.path!, mime, Duration.zero),
+        mode: mode,
         cancelToken: token,
         onProgress: (done, total, partial) {
           if (_disposed) return;
@@ -242,6 +275,7 @@ class LaptopLiveDictationController extends ChangeNotifier {
     committedText = '';
     tentativeText = '';
     errorMessage = null;
+    minimized = false;
     chunkDone = 0;
     chunkTotal = 0;
     _emit();

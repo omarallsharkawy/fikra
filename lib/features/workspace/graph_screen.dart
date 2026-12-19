@@ -166,10 +166,40 @@ class _ProductGraphScreenState extends ConsumerState<ProductGraphScreen> {
                 graph: graph,
                 categories: {for (final n in nodes) n.id: r.tags.forNote(n.id)},
                 titles: {for (final n in nodes) n.id: rdNoteTitle(context, n.title, contents[n.id] ?? '')},
+                snippets: {
+                  for (final n in nodes)
+                    if ((contents[n.id] ?? '').trim().isNotEmpty)
+                      n.id: contents[n.id]!.trim().replaceAll(RegExp(r'\s+'), ' '),
+                },
               ),
             ),
           ],
-          if (graph.edges.length < 3 && nodes.isNotEmpty)
+          if (graph.edges.isEmpty && nodes.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: context.rd.surface2,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: context.rd.line),
+                ),
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    Icon(Icons.hub_outlined, size: 16, color: context.rd.muted),
+                    Expanded(
+                      child: RdText(
+                        '${l.rdFl} — notes link automatically once related topics are indexed.',
+                        size: 12,
+                        color: context.rd.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else if (graph.edges.length < 3 && nodes.isNotEmpty)
             Padding(
               padding: const EdgeInsets.all(8),
               child: RdText(l.rdFl, color: context.rd.muted, align: TextAlign.center),

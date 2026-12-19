@@ -63,9 +63,15 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
   Future<void> _copyAdbCommand() async {
     await Clipboard.setData(const ClipboardData(text: _adbReverseCmd));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Copied: adb reverse tcp:8765 tcp:8765'), behavior: SnackBarBehavior.floating),
-    );
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Copied: adb reverse tcp:8765 tcp:8765'),
+          behavior: SnackBarBehavior.floating,
+          duration: Duration(seconds: 3),
+        ),
+      );
   }
 
   @override

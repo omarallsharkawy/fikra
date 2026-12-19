@@ -12,18 +12,20 @@ class LaptopLiveInlineView extends StatelessWidget {
     required this.controller,
     required this.onStop,
     required this.onCancel,
+    this.onKeepUnsaved,
   });
 
   final LaptopLiveDictationController controller;
   final VoidCallback onStop;
   final VoidCallback onCancel;
+  final VoidCallback? onKeepUnsaved;
 
   @override
   Widget build(BuildContext context) {
     final c = controller;
     if (c.phase == LaptopDictationPhase.idle) return const SizedBox.shrink();
 
-    final fullPreview = '${c.committedText} ${c.tentativeText}'.trim();
+    final fullPreview = c.fullPreviewText;
     final hasArabic = RegExp(r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]').hasMatch(fullPreview);
     final dir = fullPreview.isEmpty
         ? Directionality.of(context)
@@ -48,6 +50,45 @@ class LaptopLiveInlineView extends StatelessWidget {
     final wordCount = fullPreview.isEmpty ? 0 : fullPreview.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
     final showProgress =
         c.phase == LaptopDictationPhase.refining || c.phase == LaptopDictationPhase.uploading;
+    final accent = c.phase == LaptopDictationPhase.error ? context.rd.red : context.rd.purple;
+
+    if (c.minimized) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Material(
+          color: context.rd.surface2,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: accent.withValues(alpha: .5)),
+          ),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 6, 6),
+            child: Row(
+              spacing: 8,
+              children: [
+                Icon(c.phase == LaptopDictationPhase.error ? Icons.error_outline : Icons.graphic_eq, size: 16, color: accent),
+                Expanded(
+                  child: RdText(
+                    wordCount > 0 ? '$statusLabel · $wordCount w' : statusLabel,
+                    size: 12,
+                    weight: FontWeight.w600,
+                    color: accent,
+                    lines: 1,
+                  ),
+                ),
+                TextButton(
+                  key: const ValueKey('laptop-stt-expand'),
+                  onPressed: c.toggleMinimized,
+                  child: const RdText('Show', size: 12, weight: FontWeight.w600),
+                ),
+                if (c.phase == LaptopDictationPhase.listening)
+                  RdButton('Stop', key: const ValueKey('laptop-stt-stop'), full: false, onPressed: onStop),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return RdCard(
       ai: true,
@@ -56,32 +97,31 @@ class LaptopLiveInlineView extends StatelessWidget {
         spacing: 8,
         children: [
           Row(
-            spacing: 8,
+            spacing: 6,
             children: [
               Icon(
                 c.phase == LaptopDictationPhase.error ? Icons.error_outline : Icons.graphic_eq,
                 size: 16,
-                color: c.phase == LaptopDictationPhase.error ? context.rd.red : context.rd.purple,
+                color: accent,
               ),
               Expanded(
                 child: RdText(
                   statusLabel,
                   size: 12,
                   weight: FontWeight.w600,
-                  color: c.phase == LaptopDictationPhase.error ? context.rd.red : context.rd.purple,
+                  color: accent,
+                  lines: 1,
                 ),
               ),
               if (wordCount > 0) RdChip('$wordCount w', small: true),
-              if (c.phase == LaptopDictationPhase.listening)
-                RdButton('Stop', key: const ValueKey('laptop-stt-stop'), full: false, onPressed: onStop),
-              TextButton(
-                key: const ValueKey('laptop-stt-cancel'),
-                onPressed: onCancel,
-                child: RdText(
-                  c.phase == LaptopDictationPhase.error ? 'Dismiss' : 'Cancel',
-                  size: 12,
-                  color: context.rd.muted,
-                ),
+              IconButton(
+                key: const ValueKey('laptop-stt-hide'),
+                tooltip: 'Hide',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                padding: EdgeInsets.zero,
+                onPressed: c.toggleMinimized,
+                icon: Icon(Icons.visibility_off_outlined, size: 16, color: context.rd.muted),
               ),
             ],
           ),
@@ -117,6 +157,25 @@ class LaptopLiveInlineView extends StatelessWidget {
                 ),
               ),
             ),
+          Row(
+            spacing: 8,
+            children: [
+              if (c.phase == LaptopDictationPhase.error && fullPreview.isNotEmpty && onKeepUnsaved != null)
+                RdButton('Save to draft', key: const ValueKey('laptop-stt-keep'), primary: false, full: false, onPressed: onKeepUnsaved),
+              const Spacer(),
+              if (c.phase == LaptopDictationPhase.listening)
+                RdButton('Stop', key: const ValueKey('laptop-stt-stop'), full: false, onPressed: onStop),
+              TextButton(
+                key: const ValueKey('laptop-stt-cancel'),
+                onPressed: onCancel,
+                child: RdText(
+                  c.phase == LaptopDictationPhase.error ? 'Dismiss' : 'Cancel',
+                  size: 12,
+                  color: context.rd.muted,
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );

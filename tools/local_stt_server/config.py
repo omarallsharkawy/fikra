@@ -40,6 +40,9 @@ class ServerConfig:
     pause_commit_sec: float
     live_decode_interval_ms: int
     live_min_speech_sec: float
+    live_pause_commit_sec: float
+    live_soft_max_sec: float
+    live_hard_max_sec: float
     sample_rate: int = 16000
 
 
@@ -67,6 +70,9 @@ def load_config() -> ServerConfig:
         chunk_max_sec=float(os.environ.get("FIKRAH_STT_CHUNK_MAX_SEC", "28.0")),
         chunk_overlap_sec=float(os.environ.get("FIKRAH_STT_CHUNK_OVERLAP_SEC", "0.4")),
         pause_commit_sec=float(os.environ.get("FIKRAH_STT_PAUSE_COMMIT_SEC", "1.0")),
-        live_decode_interval_ms=int(os.environ.get("FIKRAH_STT_LIVE_INTERVAL_MS", "450")),
-        live_min_speech_sec=float(os.environ.get("FIKRAH_STT_LIVE_MIN_SPEECH_SEC", "0.35")),
+        live_decode_interval_ms=int(os.environ.get("FIKRAH_STT_LIVE_INTERVAL_MS", "220")),
+        live_min_speech_sec=float(os.environ.get("FIKRAH_STT_LIVE_MIN_SPEECH_SEC", "0.22")),
+        live_pause_commit_sec=float(os.environ.get("FIKRAH_STT_LIVE_PAUSE_COMMIT_SEC", "0.85")),
+        live_soft_max_sec=float(os.environ.get("FIKRAH_STT_LIVE_SOFT_MAX_SEC", "12.0")),
+        live_hard_max_sec=float(os.environ.get("FIKRAH_STT_LIVE_HARD_MAX_SEC", "18.0")),
     )

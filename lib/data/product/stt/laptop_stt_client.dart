@@ -135,10 +135,14 @@ class LaptopSttClient {
     }
   }
 
-  Future<LaptopSttTransport> openLive(String rawUrl) async {
+  Future<LaptopSttTransport> openLive(String rawUrl, {String mode = 'hybrid'}) async {
     final base = normalizeEndpoint(rawUrl);
     final wsScheme = base.scheme == 'https' ? 'wss' : 'ws';
-    final wsUri = base.replace(scheme: wsScheme, path: '/ws/live');
+    final wsUri = base.replace(
+      scheme: wsScheme,
+      path: '/ws/live',
+      queryParameters: {'mode': mode},
+    );
     final socket = await WebSocket.connect(wsUri.toString()).timeout(const Duration(seconds: 6));
     return _WebSocketSttTransport(socket);
   }
@@ -147,6 +151,7 @@ class LaptopSttClient {
   Future<String> transcribeFile(
     String rawUrl,
     RecordedClip clip, {
+    String mode = 'hybrid',
     CancelToken? cancelToken,
     void Function(int done, int total, String partial)? onProgress,
   }) async {
@@ -157,7 +162,7 @@ class LaptopSttClient {
     });
     try {
       final response = await _dio.post<ResponseBody>(
-        base.resolve('/v1/transcriptions').toString(),
+        base.resolve('/v1/transcriptions').replace(queryParameters: {'mode': mode}).toString(),
         data: form,
         cancelToken: cancelToken,
         options: Options(
