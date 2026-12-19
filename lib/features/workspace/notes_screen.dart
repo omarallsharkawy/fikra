@@ -216,7 +216,15 @@ class _ProductNotesScreenState extends ConsumerState<ProductNotesScreen> {
             itemCount: notes.length,
             itemBuilder: (context, index) {
               final note = notes[index];
-              return _card(context, r, note.id, note.title, note.content, processing: note.processing.pending);
+              return _card(
+                context,
+                r,
+                note.id,
+                note.title,
+                note.content,
+                processing: note.processing.pending,
+                favorite: note.isFavorite,
+              );
             },
           ),
         ],
@@ -230,12 +238,14 @@ class _ProductNotesScreenState extends ConsumerState<ProductNotesScreen> {
     String? title,
     String content, {
     bool processing = false,
+    bool favorite = false,
   }) => ProductIdeaCard(
     key: ValueKey('product-note-$id'),
     title: rdNoteTitle(context, title, content),
     content: content,
     tags: r.tags.forNote(id),
     processing: processing,
+    favorite: favorite,
     onOpen: () => context.push('/note/$id'),
   );
 }

@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:fikra/core/theme/product_theme.dart';
@@ -24,19 +23,20 @@ double _wcagContrast(Color a, Color b) {
 
 void main() {
   setUpAll(loadAppFonts);
-  test('semantic theme backgrounds follow the unmodified HTML in both modes', () {
-    final html = File('design/fikrah-ui.html').readAsStringSync();
+  test('semantic theme backgrounds follow Warm Editorial Paper and Espresso Ink tokens', () {
     for (final (dark, bg, surface, text) in [
-      (false, 'f6f6f9', 'ffffff', '14151a'),
-      (true, '0f1015', '1a1b22', 'f2f2f6'),
+      (false, 'f7f5f0', 'ffffff', '1a1916'),
+      (true, '141311', '1d1b18', 'f3f0e8'),
     ]) {
       final c = RdColors(dark);
-      for (final value in [bg, surface == 'ffffff' ? 'fff' : surface, text]) {
-        expect(html, contains('#$value'));
-      }
       expect(c.bg, Color(int.parse('ff$bg', radix: 16)));
       expect(c.surface, Color(int.parse('ff$surface', radix: 16)));
       expect(c.text, Color(int.parse('ff$text', radix: 16)));
+      expect(_wcagContrast(c.text, c.surface), greaterThanOrEqualTo(4.5));
+      expect(_wcagContrast(c.muted, c.surface), greaterThanOrEqualTo(4.5));
+      expect(_wcagContrast(c.muted, c.surface2), greaterThanOrEqualTo(4.5));
+      expect(_wcagContrast(c.onLime, c.lime), greaterThanOrEqualTo(4.5));
+      expect(_wcagContrast(c.purple, c.surface), greaterThanOrEqualTo(4.5));
     }
   });
   test('product theme defines an opaque bordered dialogTheme in light and dark modes', () {

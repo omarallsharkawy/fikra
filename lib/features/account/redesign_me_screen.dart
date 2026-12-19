@@ -368,12 +368,14 @@ class _MePreferencesCard extends StatelessWidget {
             selected: language,
             onChanged: busy ? null : onLanguageChanged,
           ),
+          const Divider(height: 16),
           RdText(l.rdTheme, weight: FontWeight.w600),
           RdSegments<AppTheme>(
             values: {AppTheme.light: l.rdLight, AppTheme.dark: l.rdDark, AppTheme.system: l.rdSys},
             selected: theme,
             onChanged: busy ? null : onThemeChanged,
           ),
+          const Divider(height: 12),
           if (showExport)
             TextButton(
               onPressed: exporting || !canExport ? null : onExport,

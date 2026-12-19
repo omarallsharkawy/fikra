@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/product_state_providers.dart';
@@ -59,6 +60,16 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
   bool _testing = false;
   String? _statusLine;
   bool _statusOk = false;
+  List<String> _readyBadges = const [];
+  static const _adbReverseCmd = 'adb reverse tcp:8765 tcp:8765';
+
+  Future<void> _copyAdbCommand() async {
+    await Clipboard.setData(const ClipboardData(text: _adbReverseCmd));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Copied: adb reverse tcp:8765 tcp:8765'), behavior: SnackBarBehavior.floating),
+    );
+  }
 
   @override
   void dispose() {
@@ -78,27 +89,30 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
       await ref.read(laptopSttSettingsProvider.notifier).saveUrl(url);
       final status = await ref.read(laptopSttClientProvider).health(url);
       if (!mounted) return;
-      final vram = status.vramFreeMb == null ? '' : ' · ${status.vramFreeMb} MiB free';
-      final models = [
-        if (status.liveModelReady) 'Nano(${status.liveDevice.toUpperCase()})',
-        if (status.refineModelReady) 'Cohere-2B(${status.refineDevice.toUpperCase()})',
-        if (status.vadReady) 'VAD',
-      ].join(' + ');
+      final vram = status.vramFreeMb == null ? '' : ' · ${status.vramFreeMb} MiB free VRAM';
+      final badges = [
+        if (status.liveModelReady) 'Nano · ${status.liveDevice.toUpperCase()}',
+        if (status.refineModelReady) 'Cohere-2B · ${status.refineDevice.toUpperCase()}',
+        if (status.vadReady) 'Silero VAD',
+      ];
       setState(() {
         _statusOk = status.ok;
-        _statusLine = status.ok ? 'Connected · $models$vram' : 'Server online, check models/ffmpeg';
+        _readyBadges = badges;
+        _statusLine = status.ok ? 'Connected$vram' : 'Server online, check models/ffmpeg';
       });
     } on FormatException catch (e) {
       if (!mounted) return;
       setState(() {
         _statusOk = false;
+        _readyBadges = const [];
         _statusLine = e.message;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _statusOk = false;
-        _statusLine = 'Unreachable. Start server & run: adb reverse tcp:8765 tcp:8765';
+        _readyBadges = const [];
+        _statusLine = 'Unreachable. Start server & run adb reverse.';
       });
     } finally {
       if (mounted) setState(() => _testing = false);
@@ -155,6 +169,18 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
                 size: 12,
                 color: _statusOk ? context.rd.green : context.rd.red,
               ),
+            if (_readyBadges.isNotEmpty)
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [for (final badge in _readyBadges) RdChip(badge, small: true)],
+              ),
+            TextButton.icon(
+              key: const ValueKey('laptop-stt-copy-adb'),
+              onPressed: _copyAdbCommand,
+              icon: const Icon(Icons.terminal, size: 16),
+              label: const RdText(_adbReverseCmd, size: 12, direction: TextDirection.ltr),
+            ),
           ],
         ],
       ),

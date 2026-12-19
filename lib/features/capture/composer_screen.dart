@@ -45,6 +45,20 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
     if (trimmed.isEmpty) return;
     final previous = r.workspace.draft.content;
     r.workspace.updateDraft(content: previous.trim().isEmpty ? trimmed : '$previous\n\n$trimmed');
+    if (mounted) {
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: SmartText(trimmed.length > 48 ? '${trimmed.substring(0, 48)}…' : trimmed),
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: context.l10n.rdCancel,
+            onPressed: () => r.workspace.updateDraft(content: previous),
+          ),
+        ),
+      );
+    }
   }
   void _consume(ProductRuntime r) {
     final c = r.capture, w = r.workspace;

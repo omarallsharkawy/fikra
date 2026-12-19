@@ -45,6 +45,7 @@ class LaptopLiveInlineView extends StatelessWidget {
       LaptopDictationPhase.idle => '',
     };
 
+    final wordCount = fullPreview.isEmpty ? 0 : fullPreview.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
     final showProgress =
         c.phase == LaptopDictationPhase.refining || c.phase == LaptopDictationPhase.uploading;
 
@@ -70,6 +71,7 @@ class LaptopLiveInlineView extends StatelessWidget {
                   color: c.phase == LaptopDictationPhase.error ? context.rd.red : context.rd.purple,
                 ),
               ),
+              if (wordCount > 0) RdChip('$wordCount w', small: true),
               if (c.phase == LaptopDictationPhase.listening)
                 RdButton('Stop', key: const ValueKey('laptop-stt-stop'), full: false, onPressed: onStop),
               TextButton(

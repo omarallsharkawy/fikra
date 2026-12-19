@@ -1,28 +1,31 @@
 import 'package:flutter/material.dart';
 
-/// Literal semantic values from design/fikrah-ui.html (CSS :root).
+/// Warm Editorial Paper (Light) & Espresso Ink (Dark) semantic tokens.
 @immutable
 class RdColors extends ThemeExtension<RdColors> {
   const RdColors(this.dark);
   final bool dark;
-  Color get page => Color(dark ? 0xff07080b : 0xffe9e9ef);
-  Color get bg => Color(dark ? 0xff0f1015 : 0xfff6f6f9);
-  Color get surface => Color(dark ? 0xff1a1b22 : 0xffffffff);
-  Color get surface2 => Color(dark ? 0xff242530 : 0xffeeeef4);
-  Color get text => Color(dark ? 0xfff2f2f6 : 0xff14151a);
-  Color get muted => Color(dark ? 0xffa0a2b2 : 0xff5f6173);
-  Color get line => Color(dark ? 0xff2d2e3a : 0xffdcdce6);
-  Color get lime => const Color(0xffc8f04d);
-  Color get onLime => const Color(0xff14170a);
-  Color get purple => Color(dark ? 0xff9b82ff : 0xff5b3fd9);
-  Color get purpleSoft => Color(dark ? 0x249b82ff : 0x1a5b3fd9);
-  Color get blue => Color(dark ? 0xff7ba0ff : 0xff2f5be0);
-  Color get red => Color(dark ? 0xffff7b7b : 0xffb42323);
-  Color get redSoft => Color(dark ? 0x1fff7b7b : 0x1ac92a2a);
-  Color get added => Color(dark ? 0x3850c878 : 0x2e28a050);
-  Color get removed => Color(dark ? 0x33ff7b7b : 0x26c92a2a);
-  Color get orange => const Color(0xffe8913a);
-  Color get green => const Color(0xff3fb868);
+  Color get page => Color(dark ? 0xff0e0d0b : 0xffefece5);
+  Color get bg => Color(dark ? 0xff141311 : 0xfff7f5f0);
+  Color get surface => Color(dark ? 0xff1d1b18 : 0xffffffff);
+  Color get surface2 => Color(dark ? 0xff24211d : 0xffefece4);
+  Color get text => Color(dark ? 0xfff3f0e8 : 0xff1a1916);
+  Color get muted => Color(dark ? 0xffa7a094 : 0xff5f5a51);
+  Color get line => Color(dark ? 0xff2d2a25 : 0xffe7e3da);
+  // Primary olive accent (WCAG AA: #FFFFFF on #4E7A1E = 5.07:1; #141311 on #88B84E = 8.4:1).
+  Color get lime => Color(dark ? 0xff88b84e : 0xff4e7a1e);
+  Color get onLime => Color(dark ? 0xff141311 : 0xffffffff);
+  // Warm amber AI / voice accent (#9A5612 on #FFFFFF = 5.3:1; #D9944A on #1D1B18 = 6.6:1).
+  Color get purple => Color(dark ? 0xffd9944a : 0xff9a5612);
+  Color get purpleSoft => Color(dark ? 0x26d9944a : 0x1a9a5612);
+  Color get blue => Color(dark ? 0xff7aaad6 : 0xff2b5b84);
+  // Warm crimson error token (#9E2118 on redSoft/surface >= 5.7:1; #F2847C on dark >= 5.3:1).
+  Color get red => Color(dark ? 0xfff2847c : 0xff9e2118);
+  Color get redSoft => Color(dark ? 0x21f2847c : 0x149e2118);
+  Color get added => Color(dark ? 0x3385c169 : 0x244e7a1e);
+  Color get removed => Color(dark ? 0x33f2847c : 0x209e2118);
+  Color get orange => Color(dark ? 0xffd9944a : 0xff9a5612);
+  Color get green => Color(dark ? 0xff85c169 : 0xff2f6e23);
   @override
   RdColors copyWith({bool? dark}) => RdColors(dark ?? this.dark);
   @override

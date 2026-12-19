@@ -13,11 +13,13 @@ class ProductIdeaCard extends StatelessWidget {
     required this.onOpen,
     this.tags = const [],
     this.processing = false,
+    this.favorite = false,
   });
   final String title, content;
   final VoidCallback onOpen;
   final List<LocalTag> tags;
   final bool processing;
+  final bool favorite;
   @override
   Widget build(BuildContext context) => RdCard(
     onTap: onOpen,
@@ -25,8 +27,9 @@ class ProductIdeaCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
-          spacing: 8,
+          spacing: 6,
           children: [
+            if (favorite) Icon(Icons.star_rounded, size: 16, color: context.rd.purple),
             Expanded(child: RdText(title, weight: FontWeight.w600)),
             if (processing) ProcessingDot(label: context.l10n.rdProc),
           ],
