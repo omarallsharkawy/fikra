@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:fikra/app/product_router.dart';
@@ -141,4 +142,101 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
     await cleanup(tester);
   });
+
+  testWidgets('note-add-tag chip exposes a single button semantics node with localized label', (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      final r = await boot(tester, knowledge: NoteSpy(), locale: const Locale('en'));
+      await r.session.login('reader@example.invalid', 'fixture-only');
+      await tester.pumpAndSettle();
+      final note = r.workspace.notes.first;
+      final container = ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+      container.read(productRouterProvider).go('/note/${note.id}');
+      await tester.pumpAndSettle();
+
+      final addTagFinder = find.byKey(const ValueKey('note-add-tag'));
+      expect(addTagFinder, findsOneWidget);
+      final l = tester.element(addTagFinder).l10n;
+
+      // Verify no outer Semantics(button: true) wraps the RdChip.
+      final buttonAncestors = find
+          .ancestor(
+            of: addTagFinder,
+            matching: find.byWidgetPredicate((w) => w is Semantics && w.properties.button == true),
+          )
+          .evaluate();
+      expect(buttonAncestors, isEmpty);
+
+      // Verify the single semantics node for note-add-tag is a button with label l.rdTag and no nested button child.
+      final node = tester.getSemantics(addTagFinder);
+      expect(node.label, l.rdTag);
+      expect(node.flagsCollection.isButton, isTrue);
+      var nestedButtons = 0;
+      void visit(dynamic child) {
+        if (child.flagsCollection.isButton == true) nestedButtons++;
+        child.visitChildren((dynamic c) {
+          visit(c);
+          return true;
+        });
+      }
+
+      node.visitChildren((child) {
+        visit(child);
+        return true;
+      });
+      expect(nestedButtons, 0);
+
+      await cleanup(tester);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  testWidgets('sharing a note displays a visible progress indicator until PNG share finishes', (tester) async {
+    final shareStarted = Completer<void>();
+    final shareFinished = Completer<void>();
+    final sharing = _PendingNoteSharing(shareStarted, shareFinished);
+    final r = await boot(tester, sharing: sharing);
+    await r.session.login('reader@example.invalid', 'fixture-only');
+    await tester.pumpAndSettle();
+    final note = r.workspace.notes.first;
+    final container = ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+    container.read(productRouterProvider).go('/note/${note.id}');
+    await tester.pumpAndSettle();
+    final l = tester.element(find.byType(Scaffold).first).l10n;
+
+    expect(find.byKey(const ValueKey('note-share-progress')), findsNothing);
+    await tapVisible(tester, find.byKey(const ValueKey('note-menu')));
+    await tester.tap(find.text(l.rdShare));
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('note-share-progress')), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.byKey(const ValueKey('note-menu')), findsOneWidget);
+
+    for (var i = 0; i < 40 && !shareStarted.isCompleted; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+      await tester.pump();
+    }
+    expect(shareStarted.isCompleted, isTrue);
+    expect(find.byKey(const ValueKey('note-share-progress')), findsOneWidget);
+
+    shareFinished.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('note-share-progress')), findsNothing);
+    expect(tester.takeException(), isNull);
+    await cleanup(tester);
+  });
+}
+
+class _PendingNoteSharing implements NoteSharing {
+  _PendingNoteSharing(this.started, this.finished);
+  final Completer<void> started, finished;
+  @override
+  bool get available => true;
+  @override
+  Future<void> share(Uint8List bytes, {required String filename, required String mime}) async {
+    if (!started.isCompleted) started.complete();
+    await finished.future;
+  }
 }

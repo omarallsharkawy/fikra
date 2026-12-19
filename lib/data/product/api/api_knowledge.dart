@@ -9,7 +9,7 @@ import '../repositories.dart';
 import 'api_client.dart';
 import 'api_models.dart';
 
-class ApiKnowledgeRepository implements KnowledgeRepository, FavoriteNotesRepository {
+class ApiKnowledgeRepository implements KnowledgeRepository, FavoriteNotesRepository, PagedNotesRepository {
   ApiKnowledgeRepository(this.api);
   final ApiClient api;
   String _id(String value) => Uri.encodeComponent(value);
@@ -58,6 +58,33 @@ class ApiKnowledgeRepository implements KnowledgeRepository, FavoriteNotesReposi
   Future<List<KnowledgeNote>> notes(String a, String p) =>
       _list('GET', '/v1/projects/${_id(p)}/notes', a, noteFromJson);
   @override
+  Future<NotesPage> notesPage(
+    String a,
+    String p, {
+    int? limit,
+    int offset = 0,
+    bool? isFavorite,
+  }) async {
+    final query = <String, String>{
+      if (isFavorite != null) 'is_favorite': isFavorite ? 'true' : 'false',
+      if (limit != null) 'limit': '$limit',
+      if (offset > 0 || limit != null) 'offset': '$offset',
+    };
+    final path = query.isEmpty
+        ? '/v1/projects/${_id(p)}/notes'
+        : Uri(path: '/v1/projects/${_id(p)}/notes', queryParameters: query).toString();
+    final result = await api.requestWithHeaders('GET', path, accountId: a);
+    try {
+      final list = [for (final item in result.body as List) noteFromJson(item)];
+      final hasMoreRaw = result.headers.entries
+          .firstWhere((e) => e.key.toLowerCase() == 'x-has-more', orElse: () => const MapEntry('', ''))
+          .value;
+      return NotesPage(list, hasMore: hasMoreRaw.trim().toLowerCase() == 'true');
+    } catch (_) {
+      throw const ProductFailure(FailureKind.unavailable);
+    }
+  }
+  @override
   Future<KnowledgeNote> readNote(String a, String id) => _one('GET', '/v1/notes/${_id(id)}', a, noteFromJson);
   @override
   Future<KnowledgeNote> createNote(CreateAttempt t) => _one(
@@ -101,15 +128,7 @@ class ApiKnowledgeRepository implements KnowledgeRepository, FavoriteNotesReposi
 
   @override
   Future<List<NoteSearchResult>> search(String a, String p, String query) =>
-      _list('POST', '/v1/projects/${_id(p)}/search', a, (v) {
-        final x = object(v);
-        return NoteSearchResult(
-          noteId: x['note_id'],
-          title: x['title'],
-          content: x['content'],
-          score: (x['score'] as num).toDouble(),
-        );
-      }, json: {'query': query});
+      _list('POST', '/v1/projects/${_id(p)}/search', a, (v) => NoteSearchResult.fromJson(object(v)), json: {'query': query});
   @override
   Future<KnowledgeGraph> graph(String a, String p) =>
       _one('GET', '/v1/projects/${_id(p)}/knowledge-graph', a, graphFromJson);
@@ -123,10 +142,8 @@ class ApiKnowledgeRepository implements KnowledgeRepository, FavoriteNotesReposi
   Future<Conversation> createConversation(String a, String p) =>
       _one('POST', '/v1/projects/${_id(p)}/conversations', a, conversationFromJson, json: const <String, Object?>{});
   @override
-  Future<ConversationHistory> history(String a, String id) => _one('GET', '/v1/conversations/${_id(id)}', a, (v) {
-    final x = object(v);
-    return ConversationHistory(conversationFromJson(x), [for (final m in x['messages'] as List) messageFromJson(m)]);
-  });
+  Future<ConversationHistory> history(String a, String id) =>
+      _one('GET', '/v1/conversations/${_id(id)}', a, (v) => ConversationHistory.fromJson(object(v)));
   @override
   Future<void> deleteConversation(String a, String id) async {
     await api.request('DELETE', '/v1/conversations/${_id(id)}', accountId: a);

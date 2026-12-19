@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../secure_storage.dart';
+
 /// Device-owned presentation data, separate from authoritative API records.
 abstract interface class LocalUiStore {
   Future<Map<String, Object?>> read(String record);
@@ -68,7 +70,7 @@ class MemoryLocalUiStore extends QueuedLocalUiStore {
 }
 
 class SecureLocalUiStore extends QueuedLocalUiStore {
-  SecureLocalUiStore({required this.origin, this.storage = const FlutterSecureStorage()});
+  SecureLocalUiStore({required this.origin, this.storage = deviceBoundSecureStorage});
   final String origin;
   final FlutterSecureStorage storage;
   String _key(String record) => 'fikrah_ui:$origin:${base64Url.encode(utf8.encode(record))}';

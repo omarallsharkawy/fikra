@@ -4,10 +4,13 @@ import 'package:flutter/foundation.dart';
 import '../../data/product/local_ui_store.dart';
 import '../../data/product/models.dart';
 
-/// Local profile edits override the server name until profile updates exist.
+/// Persists display name updates to the backend when [onSaveServerName] is
+/// wired (`PATCH /v1/auth/me`) and mirrors them in [LocalUiStore].
 class ProfileController extends ChangeNotifier {
-  ProfileController(this.store);
+  ProfileController(this.store, {this.onSaveServerName, this.onUnauthorized});
   final LocalUiStore store;
+  final Future<Account> Function(String accountId, String name)? onSaveServerName;
+  final VoidCallback? onUnauthorized;
   String? accountId, name;
   bool loading = false, promptSeen = false, busy = false;
   ProductFailure? failure;
@@ -89,16 +92,27 @@ class ProfileController extends ChangeNotifier {
     failure = null;
     _emit();
     try {
+      var savedName = value.trim();
+      final saveRemote = onSaveServerName;
+      if (saveRemote != null) {
+        final updated = await saveRemote(id, savedName);
+        if (!_valid(ticket)) return false;
+        savedName = sanitizeServerName(updated.name) ?? savedName;
+      }
       await store.update('account:$id', (r) {
-        r['display_name'] = value.trim();
+        r['display_name'] = savedName;
         r['name_prompt_seen'] = true;
       });
       if (!_valid(ticket)) return false;
-      name = value.trim();
+      name = savedName;
       promptSeen = true;
       return true;
-    } catch (_) {
-      if (_valid(ticket)) failure = const ProductFailure(FailureKind.unavailable);
+    } catch (error) {
+      if (_valid(ticket)) {
+        final mapped = ProductFailure.from(error);
+        failure = mapped;
+        if (mapped.kind == FailureKind.unauthorized) onUnauthorized?.call();
+      }
       return false;
     } finally {
       if (_valid(ticket)) {
