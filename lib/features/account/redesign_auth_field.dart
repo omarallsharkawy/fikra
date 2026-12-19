@@ -21,6 +21,8 @@ class RedesignAuthField extends StatefulWidget {
     this.inputFormatters,
     this.action = TextInputAction.next,
     this.onSubmitted,
+    this.validator,
+    this.autovalidateMode,
   });
   final String value, label;
   final ValueChanged<String> onChanged;
@@ -31,6 +33,8 @@ class RedesignAuthField extends StatefulWidget {
   final List<TextInputFormatter>? inputFormatters;
   final TextInputAction action;
   final ValueChanged<String>? onSubmitted;
+  final FormFieldValidator<String>? validator;
+  final AutovalidateMode? autovalidateMode;
   @override
   State<RedesignAuthField> createState() => _RedesignAuthFieldState();
 }
@@ -42,10 +46,14 @@ class _RedesignAuthFieldState extends State<RedesignAuthField> {
   void didUpdateWidget(RedesignAuthField old) {
     super.didUpdateWidget(old);
     if (widget.value != _controller.text) {
-      _controller.value = TextEditingValue(
-        text: widget.value,
-        selection: TextSelection.collapsed(offset: widget.value.length),
-      );
+      final target = widget.value;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || widget.value != target || _controller.text == target) return;
+        _controller.value = TextEditingValue(
+          text: target,
+          selection: TextSelection.collapsed(offset: target.length),
+        );
+      });
     }
   }
 
@@ -72,6 +80,8 @@ class _RedesignAuthFieldState extends State<RedesignAuthField> {
     obscureText: widget.password && !_revealed,
     enableSuggestions: !widget.password,
     autocorrect: !widget.password,
+    validator: widget.validator,
+    autovalidateMode: widget.autovalidateMode ?? AutovalidateMode.disabled,
     decoration: InputDecoration(
       hintText: widget.label,
       hintStyle: RdTokens.style(context, color: context.rd.muted),

@@ -291,33 +291,47 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
       return RdPage(
         title: '',
         controller: _scroll,
-        header: Padding(
-          padding: const EdgeInsets.only(top: 14, bottom: 10),
-          child: Row(
-            children: [
-              RdIconButton(
-                'back',
-                key: const ValueKey('note-back'),
-                label: l.rdHome,
-                flip: true,
-                onPressed: () => context.canPop() ? context.pop() : context.go('/notes'),
+        header: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 14, bottom: 10),
+              child: Row(
+                children: [
+                  RdIconButton(
+                    'back',
+                    key: const ValueKey('note-back'),
+                    label: l.rdHome,
+                    flip: true,
+                    onPressed: () => context.canPop() ? context.pop() : context.go('/notes'),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: AnimatedOpacity(
+                      opacity: _scrolled ? 1 : 0,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 200),
+                      child: RdText(title, weight: FontWeight.w600, lines: 1),
+                    ),
+                  ),
+                  RdIconButton(
+                    'more',
+                    key: const ValueKey('note-menu'),
+                    label: l.rdNoteActions,
+                    onPressed: note == null ? null : () => _menu(r, note),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: AnimatedOpacity(
-                  opacity: _scrolled ? 1 : 0,
-                  duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
-                  child: RdText(title, weight: FontWeight.w600, lines: 1),
-                ),
+            ),
+            if (_sharing)
+              LinearProgressIndicator(
+                key: const ValueKey('note-share-progress'),
+                minHeight: 2,
+                color: context.rd.purple,
+                backgroundColor: context.rd.purpleSoft,
               ),
-              RdIconButton(
-                'more',
-                key: const ValueKey('note-menu'),
-                label: l.rdNoteActions,
-                onPressed: note == null ? null : () => _menu(r, note),
-              ),
-            ],
-          ),
+          ],
         ),
         children: [
           if (loading) const Center(child: CircularProgressIndicator()),
@@ -357,15 +371,12 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   for (final tag in r.tags.forNote(note.id)) RdChip(tag.label),
-                  Semantics(
-                    label: l.rdTag,
-                    button: true,
-                    child: RdChip(
-                      '',
-                      key: const ValueKey('note-add-tag'),
-                      icon: 'plus',
-                      onPressed: () => _tags(r, note),
-                    ),
+                  RdChip(
+                    '',
+                    key: const ValueKey('note-add-tag'),
+                    icon: 'plus',
+                    semanticsLabel: l.rdTag,
+                    onPressed: () => _tags(r, note),
                   ),
                 ],
               ),

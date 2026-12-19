@@ -17,7 +17,7 @@ import 'local_tags_controller.dart';
 Color graphTagColor(BuildContext context, int? index) => switch (index) {
   0 => context.rd.purple,
   1 || 3 => context.rd.blue,
-  2 => const Color(0xffe8913a),
+  2 => context.rd.orange,
   _ => context.rd.muted,
 };
 
