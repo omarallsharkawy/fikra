@@ -15,12 +15,9 @@ import '../../l10n/localizations.dart';
 class LaptopSttSettingsRow extends ConsumerWidget {
   const LaptopSttSettingsRow({super.key});
 
-  Future<void> _openSheet(BuildContext context) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: context.rd.surface,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-    builder: (sheetContext) => const _LaptopSttSheet(),
+  Future<void> _openSheet(BuildContext context) => rdSheet<void>(
+    context,
+    child: const _LaptopSttSheet(),
   );
 
   @override
@@ -126,13 +123,11 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
       _syncedInitial = true;
       _urlController.text = settings.url;
     }
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 20, 16, MediaQuery.viewInsetsOf(context).bottom + 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 12,
-        children: [
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
           RdText(context.l10n.laptopSttTitle, size: 17, weight: FontWeight.w700),
           RdText(
             context.l10n.laptopSttSubtitle,
@@ -182,8 +177,7 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
               label: const RdText(_adbReverseCmd, size: 12, direction: TextDirection.ltr),
             ),
           ],
-        ],
-      ),
+      ],
     );
   }
 }
