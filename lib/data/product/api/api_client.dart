@@ -54,6 +54,12 @@ class ApiResponse {
   final void Function() close;
 }
 
+class ApiJsonResult {
+  const ApiJsonResult(this.body, this.headers);
+  final dynamic body;
+  final Map<String, String> headers;
+}
+
 abstract interface class ApiTransport {
   Future<ApiResponse> send(String method, Uri uri, Map<String, String> headers, ApiBody? body, ApiCancellation cancel);
 }
@@ -342,6 +348,26 @@ class ApiClient {
     ApiBody? body,
     Map<String, String> headers = const {},
     Duration? timeout,
+  }) async => (await requestWithHeaders(
+    method,
+    path,
+    accountId: accountId,
+    accessToken: accessToken,
+    json: json,
+    body: body,
+    headers: headers,
+    timeout: timeout,
+  )).body;
+
+  Future<ApiJsonResult> requestWithHeaders(
+    String method,
+    String path, {
+    String? accountId,
+    String? accessToken,
+    Object? json,
+    ApiBody? body,
+    Map<String, String> headers = const {},
+    Duration? timeout,
   }) async {
     final cancel = ApiCancellation();
     final totalTimeout = resolveTimeout(timeout);
@@ -393,7 +419,7 @@ class ApiClient {
       if (response.status < 200 || response.status >= 300) {
         throw failure(response.status, response.headers, value, allowUnverified: path == '/v1/auth/login');
       }
-      return value;
+      return ApiJsonResult(value, response.headers);
     } on ProductFailure {
       rethrow;
     } catch (error) {
