@@ -68,5 +68,57 @@ void main() {
         },
       );
     }
+    testWidgets('inline validation hints guide invalid email on login, recovery, and sign-up and invalid name: $lang', (
+      tester,
+    ) async {
+      final transport = ScriptTransport((_) => jsonReply({'message': 'ok'}, status: 200));
+      await boot(tester, api: client(transport), locale: Locale(lang));
+      final l = tester.element(find.byKey(const ValueKey('auth-scroll'))).l10n;
+
+      // Login: pristine shows no error, malformed email shows rdEmerr, valid email clears it.
+      await tapVisible(tester, find.byKey(const ValueKey('auth-start-login')));
+      expect(find.text(l.rdEmerr), findsNothing);
+      expect(find.text(l.rdNameInvalid), findsNothing);
+      await fill(tester, 'account-email', 'not-an-email');
+      expect(find.text(l.rdEmerr), findsOneWidget);
+      await fill(tester, 'account-email', 'reader@example.com');
+      expect(find.text(l.rdEmerr), findsNothing);
+
+      // Recovery: pristine/valid shows no error, malformed email shows rdEmerr.
+      await tapVisible(tester, find.text(l.rdFg));
+      expect(find.text(l.rdEmerr), findsNothing);
+      await fill(tester, 'account-email', 'bad-recovery');
+      expect(find.text(l.rdEmerr), findsOneWidget);
+      await fill(tester, 'account-email', 'reader@example.com');
+      expect(find.text(l.rdEmerr), findsNothing);
+
+      // Back to Login, then switch to Sign-up.
+      await tapVisible(tester, find.text(l.productBackToSignIn));
+      await tapVisible(tester, find.text(l.rdNw));
+      await fill(tester, 'account-email', '');
+      expect(find.text(l.rdEmerr), findsNothing);
+      expect(find.text(l.rdNameInvalid), findsNothing);
+
+      // Malformed email on Sign-up shows rdEmerr.
+      await fill(tester, 'account-email', 'bad-signup');
+      expect(find.text(l.rdEmerr), findsOneWidget);
+
+      // Valid email + password with untouched empty name shows rdNameInvalid.
+      await fill(tester, 'account-email', 'reader@example.com');
+      expect(find.text(l.rdEmerr), findsNothing);
+      await fill(tester, 'account-password', 'abcde');
+      expect(find.text(l.rdNameInvalid), findsOneWidget);
+
+      // Typing whitespace into name keeps rdNameInvalid; valid name clears it; clearing restores it.
+      await fill(tester, 'account-name', '   ');
+      expect(find.text(l.rdNameInvalid), findsOneWidget);
+      await fill(tester, 'account-name', 'Alice');
+      expect(find.text(l.rdNameInvalid), findsNothing);
+      await fill(tester, 'account-name', '');
+      expect(find.text(l.rdNameInvalid), findsOneWidget);
+
+      expect(tester.takeException(), isNull);
+      await cleanup(tester);
+    });
   }
 }

@@ -58,3 +58,25 @@ abstract interface class AttemptStore {
 abstract interface class FavoriteNotesRepository {
   Future<KnowledgeNote> setFavorite(String accountId, String noteId, bool value);
 }
+
+class NotesPage {
+  const NotesPage(this.notes, {required this.hasMore});
+  final List<KnowledgeNote> notes;
+  final bool hasMore;
+}
+
+/// Optional client binding for backend PR #71 notes pagination (`limit`/`offset` + `X-Has-More`).
+abstract interface class PagedNotesRepository {
+  Future<NotesPage> notesPage(
+    String accountId,
+    String projectId, {
+    int? limit,
+    int offset = 0,
+    bool? isFavorite,
+  });
+}
+
+/// Optional client binding for backend PR #67 profile display name update (`PATCH /v1/auth/me`).
+abstract interface class ProfileUpdateRepository {
+  Future<Account> updateDisplayName(String accountId, String name);
+}

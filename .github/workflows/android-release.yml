@@ -14,7 +14,7 @@ on:
         default: ''
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-release-${{ github.ref }}
@@ -25,13 +25,18 @@ jobs:
     name: Analyze, Test & Build Split-ABI APKs
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      tag: ${{ steps.package.outputs.tag }}
+      release_signed: ${{ steps.signing.outputs.release_signed }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
       - name: Set up Java 21
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: '21'
@@ -53,7 +58,7 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null || true
 
       - name: Set up Flutter 3.47.5
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: '3.47.5'
           channel: 'stable'
@@ -150,12 +155,29 @@ jobs:
         env:
           INPUT_TAG: ${{ inputs.release_tag }}
         run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+          set -euo pipefail
+          SEMVER_TAG_REGEX='^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z]+)*$'
+          BUILD_TAG_REGEX='^build-[0-9a-f]{7}$'
+
+          if [ -n "${INPUT_TAG:-}" ] && [[ "${INPUT_TAG}" == *$'\n'* || "${INPUT_TAG}" == *$'\r'* || ! "${INPUT_TAG}" =~ $SEMVER_TAG_REGEX ]]; then
+            echo "ERROR: Invalid release_tag '${INPUT_TAG}'. Expected semantic version tag (e.g. v1.0.0 or v1.2.3-rc.1)." >&2
+            exit 1
+          fi
+
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
-          elif [ -n "$INPUT_TAG" ]; then
+            if [[ "$TAG" == *$'\n'* || "$TAG" == *$'\r'* || ! "$TAG" =~ $SEMVER_TAG_REGEX ]]; then
+              echo "ERROR: Invalid git tag '$TAG'. Expected semantic version tag (e.g. v1.0.0 or v1.2.3-rc.1)." >&2
+              exit 1
+            fi
+          elif [ -n "${INPUT_TAG:-}" ]; then
             TAG="$INPUT_TAG"
           else
             TAG="build-${GITHUB_SHA::7}"
+            if [[ "$TAG" == *$'\n'* || "$TAG" == *$'\r'* || ! "$TAG" =~ $BUILD_TAG_REGEX ]]; then
+              echo "ERROR: Invalid build tag '$TAG'." >&2
+              exit 1
+            fi
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
@@ -178,18 +200,41 @@ jobs:
           cat "$OUT/SHA256SUMS.txt"
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: fikrah-android-${{ steps.package.outputs.tag }}
           path: release-artifacts/*
           retention-days: 30
 
+  publish-android-release:
+    name: Publish Android GitHub Release
+    needs: build-android-release
+    if: (startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != '') && needs.build-android-release.outputs.release_signed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: fikrah-android-${{ needs.build-android-release.outputs.tag }}
+          path: release-artifacts
+
       - name: Publish GitHub Release
-        if: (startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != '') && steps.signing.outputs.release_signed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.package.outputs.tag }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build-android-release.outputs.tag }}
         run: |
+          set -euo pipefail
+          SEMVER_TAG_REGEX='^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z]+)*$'
+          if [[ "${TAG:-}" == *$'\n'* || "${TAG:-}" == *$'\r'* || ! "${TAG:-}" =~ $SEMVER_TAG_REGEX ]]; then
+            echo "ERROR: Invalid release tag '${TAG:-}'. Expected semantic version tag (e.g. v1.0.0 or v1.2.3-rc.1)." >&2
+            exit 1
+          fi
+
           ARM64_SIZE="$(du -h "release-artifacts/fikrah-${TAG}-arm64-v8a.apk" | cut -f1)"
           ARMV7_SIZE="$(du -h "release-artifacts/fikrah-${TAG}-armeabi-v7a.apk" | cut -f1)"
           X86_64_SIZE="$(du -h "release-artifacts/fikrah-${TAG}-x86_64.apk" | cut -f1)"
@@ -206,12 +251,13 @@ jobs:
           - **\`SHA256SUMS.txt\`** — SHA-256 verification checksums for all APKs.
           EOF
 
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release edit "$TAG" --notes-file release-notes.md
-            gh release upload "$TAG" release-artifacts/* --clobber
+          if gh release view -- "$TAG" > /dev/null 2>&1; then
+            gh release edit --notes-file release-notes.md -- "$TAG"
+            gh release upload --clobber -- "$TAG" release-artifacts/*
           else
-            gh release create "$TAG" release-artifacts/* \
+            gh release create \
               --title "FIKRAH ${TAG}" \
               --notes-file release-notes.md \
-              --target "${GITHUB_SHA}"
+              --target "${GITHUB_SHA}" \
+              -- "$TAG" release-artifacts/*
           fi

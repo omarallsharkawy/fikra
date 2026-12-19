@@ -2,10 +2,12 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:fikra/app/providers.dart';
+import 'package:fikra/core/widgets/redesign_widgets.dart';
 import 'package:fikra/l10n/localizations.dart';
 import 'package:fikra/app/app.dart';
 import 'package:fikra/features/account/session_controller.dart';
 import 'package:fikra/features/workspace/graph_screen.dart';
+import 'package:fikra/features/workspace/product_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -162,6 +164,59 @@ void main() {
       find.descendant(of: find.byKey(const ValueKey('account-password')), matching: find.byType(TextField)),
     );
     expect(password.controller!.text, isEmpty);
+    await cleanup(tester);
+  });
+  testWidgets('Projects screen uses RdPage, rdSheet create/rename, and rdConfirm delete', (tester) async {
+    final r = await boot(tester, size: const Size(360, 800));
+    await r.session.login('reader@example.invalid', 'fixture-only');
+    await tester.pumpAndSettle();
+    final generalId = r.workspace.selectedProjectId!;
+    final router = GoRouter.of(tester.element(find.byKey(const ValueKey('product-navigation'))));
+    router.push('/settings/projects');
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RdPage), findsOneWidget);
+    expect(find.byType(ProductScaffold), findsNothing);
+    expect(find.byKey(const ValueKey('new-product-project')), findsOneWidget);
+
+    // Create project via rdSheet (BottomSheet, not AlertDialog)
+    await tapVisible(tester, find.byKey(const ValueKey('new-product-project')));
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    await capture(tester, 'projects-create-sheet');
+    await tester.enterText(find.byType(TextField), 'Research');
+    await tapVisible(tester, find.widgetWithText(RdButton, 'Save'));
+    final createdId = r.workspace.selectedProjectId!;
+    expect(r.workspace.selected!.name, 'Research');
+    expect(find.byKey(ValueKey('select-project-$createdId')), findsOneWidget);
+    expect(find.byKey(ValueKey('select-project-$generalId')), findsOneWidget);
+    await capture(tester, 'projects-list');
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey('select-project-$generalId')),
+        matching: find.byWidgetPredicate((w) => w is RdIcon && w.name == 'chev'),
+      ),
+      findsOneWidget,
+    );
+
+    // Rename project via rdSheet
+    await tapVisible(tester, find.byType(PopupMenuButton<String>));
+    await tapVisible(tester, find.text('Rename'));
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    await tester.enterText(find.byType(TextField), 'Renamed Research');
+    await tapVisible(tester, find.widgetWithText(RdButton, 'Save'));
+    expect(r.workspace.selected!.name, 'Renamed Research');
+
+    // Delete project via rdConfirm (danger: true)
+    await tapVisible(tester, find.byType(PopupMenuButton<String>));
+    await tapVisible(tester, find.text('Delete project'));
+    expect(find.byType(BottomSheet), findsOneWidget);
+    final deleteBtn = tester.widget<RdButton>(find.widgetWithText(RdButton, 'Delete'));
+    expect(deleteBtn.danger, isTrue);
+    await tapVisible(tester, find.widgetWithText(RdButton, 'Delete'));
+    expect(r.workspace.selectedProjectId, generalId);
+    expect(tester.takeException(), isNull);
     await cleanup(tester);
   });
 }
