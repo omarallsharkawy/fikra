@@ -17,6 +17,7 @@ import '../../data/product/models.dart';
 import '../../l10n/localizations.dart';
 import '../workspace/note_share.dart';
 import '../workspace/product_widgets.dart';
+import 'laptop_stt_settings_card.dart';
 import 'profile_controller.dart';
 import 'profile_name_sheet.dart';
 
@@ -393,6 +394,7 @@ class _MePreferencesCard extends StatelessWidget {
                 ],
               ),
             ),
+          const LaptopSttSettingsRow(),
         ],
       ),
     );

@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 
 import '../../app/composer_navigation.dart';
 import '../../app/product_runtime.dart';
+import '../../app/product_state_providers.dart';
+import '../../app/providers.dart';
 import '../../core/format.dart';
 import '../../core/theme/redesign_tokens.dart';
 import '../../core/widgets/redesign_widgets.dart';
@@ -16,17 +19,33 @@ import '../../l10n/localizations.dart';
 import '../workspace/product_widgets.dart';
 import '../workspace/tag_picker.dart';
 import 'capture_controller.dart';
+import 'laptop_live_dictation_controller.dart';
+import 'laptop_live_inline_view.dart';
 
-class ProductComposerScreen extends StatefulWidget {
+class ProductComposerScreen extends ConsumerStatefulWidget {
   const ProductComposerScreen({super.key});
   @override
-  State<ProductComposerScreen> createState() => _ComposerState();
+  ConsumerState<ProductComposerScreen> createState() => _ComposerState();
 }
 
-class _ComposerState extends State<ProductComposerScreen> {
+class _ComposerState extends ConsumerState<ProductComposerScreen> {
   ProductRuntime? _runtime;
   Object? _usedClip;
   bool _transcribing = false;
+  LaptopLiveDictationController? _laptopStt;
+
+  LaptopLiveDictationController _ensureLaptopStt() => _laptopStt ??= LaptopLiveDictationController(
+    client: ref.read(laptopSttClientProvider),
+    permission: ref.read(microphonePermissionProvider),
+    createRecorder: ref.read(audioRecorderFactoryProvider),
+  );
+
+  void _appendTranscript(ProductRuntime r, String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+    final previous = r.workspace.draft.content;
+    r.workspace.updateDraft(content: previous.trim().isEmpty ? trimmed : '$previous\n\n$trimmed');
+  }
   void _consume(ProductRuntime r) {
     final c = r.capture, w = r.workspace;
     if (c.state != CaptureState.review ||
@@ -65,6 +84,7 @@ class _ComposerState extends State<ProductComposerScreen> {
 
   @override
   void dispose() {
+    _laptopStt?.dispose();
     final r = _runtime;
     if (r != null) {
       unawaited(r.workspace.flushDraft());
@@ -117,11 +137,26 @@ class _ComposerState extends State<ProductComposerScreen> {
       final wrongProject = attemptProject != null && attemptProject != w.selectedProjectId;
       final problem = w.failure ?? w.attemptFailure;
 
+      final sttSettings = ref.watch(laptopSttSettingsProvider);
+      final laptopStt = sttSettings.enabled ? _ensureLaptopStt() : _laptopStt;
+      VoidCallback? onStartVoice;
+      VoidCallback? onPickAudio;
+      if (sttSettings.enabled && laptopStt != null) {
+        onStartVoice = () => unawaited(
+          laptopStt.startLive(sttSettings.url, onFinal: (text) => _appendTranscript(r, text)),
+        );
+        onPickAudio = () => unawaited(
+          laptopStt.pickAudioAndTranscribe(sttSettings.url, onFinal: (text) => _appendTranscript(r, text)),
+        );
+      }
+
       return PopScope(
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) {
             unawaited(w.flushDraft());
             unawaited(c.close());
+            final stt = _laptopStt;
+            if (stt != null && stt.active) unawaited(stt.cancel());
           }
         },
         child: Scaffold(
@@ -139,9 +174,18 @@ class _ComposerState extends State<ProductComposerScreen> {
                     attemptProject: attemptProject,
                     problem: problem,
                     onTranscribe: () => _transcribe(r),
+                    laptopStt: sttSettings.enabled ? laptopStt : null,
                   ),
                 ),
-                if (!keyboard) _ComposerToolStrip(runtime: r, locked: locked, onPickTags: () => _pickTags(r)),
+                if (!keyboard)
+                  _ComposerToolStrip(
+                    runtime: r,
+                    locked: locked,
+                    onPickTags: () => _pickTags(r),
+                    onStartLaptopVoice: onStartVoice,
+                    onPickAudioFile: onPickAudio,
+                    laptopSttActive: sttSettings.enabled && (laptopStt?.active ?? false),
+                  ),
                 _ComposerSaveBar(
                   runtime: r,
                   locked: locked,
@@ -208,12 +252,14 @@ class _ComposerBody extends StatelessWidget {
     required this.attemptProject,
     required this.problem,
     required this.onTranscribe,
+    this.laptopStt,
   });
   final ProductRuntime runtime;
   final bool locked, wrongProject;
   final String? attemptProject;
   final ProductFailure? problem;
   final VoidCallback onTranscribe;
+  final LaptopLiveDictationController? laptopStt;
 
   @override
   Widget build(BuildContext context) {
@@ -279,6 +325,15 @@ class _ComposerBody extends StatelessWidget {
             ],
           ),
         ),
+        if (laptopStt != null)
+          ListenableBuilder(
+            listenable: laptopStt!,
+            builder: (context, _) => LaptopLiveInlineView(
+              controller: laptopStt!,
+              onStop: () => unawaited(laptopStt!.stopAndRefine()),
+              onCancel: () => unawaited(laptopStt!.cancel()),
+            ),
+          ),
         if (c.failure != null) ProductFailureView(c.failure!, onOpenSettings: openAppSettings),
         if (c.state == CaptureState.recording) _ComposerRecordingCard(capture: c, onStop: onTranscribe),
         if (c.active && c.state != CaptureState.recording)
@@ -365,10 +420,20 @@ class _ComposerRecordingCard extends StatelessWidget {
 }
 
 class _ComposerToolStrip extends StatelessWidget {
-  const _ComposerToolStrip({required this.runtime, required this.locked, required this.onPickTags});
+  const _ComposerToolStrip({
+    required this.runtime,
+    required this.locked,
+    required this.onPickTags,
+    this.onStartLaptopVoice,
+    this.onPickAudioFile,
+    this.laptopSttActive = false,
+  });
   final ProductRuntime runtime;
   final bool locked;
   final VoidCallback onPickTags;
+  final VoidCallback? onStartLaptopVoice;
+  final VoidCallback? onPickAudioFile;
+  final bool laptopSttActive;
 
   @override
   Widget build(BuildContext context) {
@@ -381,11 +446,20 @@ class _ComposerToolStrip extends StatelessWidget {
           builder: (context, constraints) {
             final tools = <Widget>[
               _CaptureTool(
-                l.rdVoice,
+                onStartLaptopVoice != null ? 'Live' : l.rdVoice,
                 icon: 'mic',
                 key: const ValueKey('record-product-voice'),
-                onPressed: locked || c.active || c.pickingPdf ? null : c.start,
+                onPressed: locked || c.active || c.pickingPdf || laptopSttActive
+                    ? null
+                    : (onStartLaptopVoice ?? c.start),
               ),
+              if (onPickAudioFile != null)
+                _CaptureTool(
+                  'Audio',
+                  icon: 'file',
+                  key: const ValueKey('import-long-audio'),
+                  onPressed: locked || c.active || laptopSttActive ? null : onPickAudioFile,
+                ),
               _CaptureTool(l.rdPdf, icon: 'file', onPressed: c.pickingPdf || c.active ? null : c.pickPdf),
               _CaptureTool(l.rdTag, icon: 'tag', onPressed: locked || runtime.tags.loading ? null : onPickTags),
             ];

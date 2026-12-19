@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/product/product_preferences.dart';
+import '../data/product/stt/laptop_stt_client.dart';
 import 'providers.dart';
 
 /// Riverpod [Notifier] managing the currently selected tag filter on the Notes screen.
@@ -32,3 +34,39 @@ final notesPageLimitProvider = NotifierProvider<NotesPageLimitNotifier, int>(Not
 final lastSearchQueryProvider = StreamProvider<String>(
   (ref) => ref.watch(productPreferencesStoreProvider).watchLastSearch(),
 );
+
+class LaptopSttSettings {
+  const LaptopSttSettings({required this.enabled, required this.url});
+  final bool enabled;
+  final String url;
+}
+
+/// Manages opt-in laptop local STT settings persisted in `shared_preferences`.
+class LaptopSttSettingsNotifier extends Notifier<LaptopSttSettings> {
+  @override
+  LaptopSttSettings build() {
+    final store = ref.watch(productPreferencesStoreProvider);
+    final sub = store.watchLaptopStt().listen((next) {
+      state = LaptopSttSettings(enabled: next.enabled, url: next.url);
+    });
+    ref.onDispose(sub.cancel);
+    return const LaptopSttSettings(enabled: false, url: ProductPreferencesStore.defaultLaptopSttUrl);
+  }
+
+  Future<void> setEnabled(bool enabled) async {
+    state = LaptopSttSettings(enabled: enabled, url: state.url);
+    await ref.read(productPreferencesStoreProvider).setLaptopStt(enabled: enabled);
+  }
+
+  Future<void> saveUrl(String url) async {
+    final trimmed = url.trim().isEmpty ? ProductPreferencesStore.defaultLaptopSttUrl : url.trim();
+    state = LaptopSttSettings(enabled: state.enabled, url: trimmed);
+    await ref.read(productPreferencesStoreProvider).setLaptopStt(url: trimmed);
+  }
+}
+
+final laptopSttSettingsProvider = NotifierProvider<LaptopSttSettingsNotifier, LaptopSttSettings>(
+  LaptopSttSettingsNotifier.new,
+);
+
+final laptopSttClientProvider = Provider<LaptopSttClient>((ref) => LaptopSttClient());

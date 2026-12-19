@@ -1,0 +1,80 @@
+import 'package:fikra/data/product/product_preferences.dart';
+import 'package:fikra/data/product/stt/laptop_stt_client.dart';
+import 'package:fikra/features/capture/laptop_live_dictation_controller.dart';
+import 'package:fikra/features/capture/laptop_live_inline_view.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  test('LaptopSttClient.normalizeEndpoint allows loopback HTTP and rejects remote HTTP', () {
+    expect(LaptopSttClient.normalizeEndpoint('http://127.0.0.1:8765').port, 8765);
+    expect(LaptopSttClient.normalizeEndpoint('http://localhost:8765').host, 'localhost');
+    expect(LaptopSttClient.normalizeEndpoint('https://stt.example.com').scheme, 'https');
+    expect(() => LaptopSttClient.normalizeEndpoint('http://192.168.1.50:8765'), throwsFormatException);
+    expect(() => LaptopSttClient.normalizeEndpoint('ftp://127.0.0.1:8765'), throwsFormatException);
+  });
+
+  test('ProductPreferencesStore persists laptop STT toggle and endpoint via SharedPreferences', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store1 = ProductPreferencesStore();
+    final initial = await store1.readLaptopStt();
+    expect(initial.enabled, isFalse);
+    expect(initial.url, ProductPreferencesStore.defaultLaptopSttUrl);
+
+    await store1.setLaptopStt(enabled: true, url: 'http://127.0.0.1:9000');
+    store1.dispose();
+
+    final store2 = ProductPreferencesStore();
+    final reloaded = await store2.readLaptopStt();
+    expect(reloaded.enabled, isTrue);
+    expect(reloaded.url, 'http://127.0.0.1:9000');
+    store2.dispose();
+  });
+
+  testWidgets('LaptopLiveInlineView renders committed text solid and tentative tail dimmed', (tester) async {
+    final controller = LaptopLiveDictationController(
+      client: LaptopSttClient(),
+      permission: () async => PermissionStatus.granted,
+    );
+    String? receivedFinal;
+    controller.handleEventForTest(const LiveSttReady(liveDevice: 'cuda', refineDevice: 'cuda'));
+    controller.handleEventForTest(
+      const LiveSttDelta(segmentId: 1, committed: 'النهارده عملت', tentative: 'refactor للـ API'),
+      onFinal: (text) => receivedFinal = text,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LaptopLiveInlineView(
+            controller: controller,
+            onStop: () {},
+            onCancel: () {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Live · CUDA'), findsOneWidget);
+    final preview = tester.widget<RichText>(find.byKey(const ValueKey('laptop-stt-inline-preview')));
+    final root = preview.text as TextSpan;
+    expect(root.children!.length, 2);
+    final committedSpan = root.children![0] as TextSpan;
+    final tentativeSpan = root.children![1] as TextSpan;
+    expect(committedSpan.text, 'النهارده عملت ');
+    expect(tentativeSpan.text, 'refactor للـ API');
+    expect(committedSpan.style?.color, isNot(tentativeSpan.style?.color));
+
+    controller.handleEventForTest(const LiveSttRefined(segmentId: 1, text: 'النهارده عملت refactor للـ API.'));
+    controller.handleEventForTest(const LiveSttChunkProgress(done: 2, total: 5, text: 'chunk partial'));
+    expect(controller.chunkDone, 2);
+    expect(controller.chunkTotal, 5);
+
+    controller.handleEventForTest(const LiveSttFinal(text: 'النهارده عملت refactor للـ API.'));
+    expect(receivedFinal, 'النهارده عملت refactor للـ API.');
+    expect(controller.phase, LaptopDictationPhase.idle);
+    controller.dispose();
+  });
+}

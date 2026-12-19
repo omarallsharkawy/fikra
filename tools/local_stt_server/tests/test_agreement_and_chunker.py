@@ -1,0 +1,102 @@
+"""Unit tests for LocalAgreement-2 stabilization and VAD chunking/stitching."""
+
+from __future__ import annotations
+
+import math
+import struct
+import sys
+import wave
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from tools.local_stt_server.agreement import LocalAgreementStabilizer, normalize_token
+from tools.local_stt_server.chunker import (
+    AudioChunk,
+    SpeechSpan,
+    pack_speech_chunks,
+    rms_speech_spans,
+    stitch_chunks,
+)
+
+
+def test_normalize_token_arabic_and_english():
+    assert normalize_token("إعادة،") == normalize_token("اعاده")
+    assert normalize_token("API.") == "api"
+    assert normalize_token("مُهمّ") == "مهم"
+
+
+def test_local_agreement_locks_prefix_monotonically():
+    stab = LocalAgreementStabilizer()
+    assert stab.update("النهارده عملت") == ("", "النهارده عملت")
+    assert stab.update("النهارده عملت refactor للـ") == ("النهارده عملت", "refactor للـ")
+    assert stab.update("النهارده عملت refactor للـ API") == (
+        "النهارده عملت refactor للـ",
+        "API",
+    )
+    stab.reset()
+    assert stab.committed == ""
+
+
+def test_pack_speech_chunks_splits_long_continuous_speech_with_overlap():
+    chunks = pack_speech_chunks(
+        [SpeechSpan(0.0, 65.0)],
+        target_sec=22.0,
+        max_sec=28.0,
+        overlap_sec=0.4,
+    )
+    assert len(chunks) == 3
+    assert chunks[0].start_s == 0.0 and chunks[0].end_s == 28.0
+    assert chunks[1].overlaps_prev is True
+    assert abs(chunks[1].start_s - 27.6) < 0.01
+    assert chunks[2].overlaps_prev is True
+    assert chunks[-1].end_s == 65.0
+
+
+def test_pack_speech_chunks_respects_pause_boundaries():
+    spans = [SpeechSpan(0.0, 12.0), SpeechSpan(13.0, 24.0), SpeechSpan(27.0, 35.0)]
+    chunks = pack_speech_chunks(spans, target_sec=22.0, max_sec=28.0, overlap_sec=0.4)
+    assert len(chunks) == 2
+    assert chunks[0].end_s == 24.0
+    assert chunks[1].start_s == 27.0
+    assert chunks[1].gap_before_s == 3.0
+    assert chunks[1].overlaps_prev is False
+
+
+def test_stitch_chunks_deduplicates_arabic_english_overlap_and_adds_paragraph():
+    c0 = AudioChunk(0, 0.0, 28.0, gap_before_s=0.0, overlaps_prev=False)
+    c1 = AudioChunk(1, 27.6, 55.6, gap_before_s=0.0, overlaps_prev=True)
+    c2 = AudioChunk(2, 59.0, 70.0, gap_before_s=3.4, overlaps_prev=False)
+    merged = stitch_chunks(
+        [
+            (c0, "النهارده عملت refactor للـ API"),
+            (c1, "للـ API باستخدام Riverpod"),
+            (c2, "الخطوة الجاية اختبار"),
+        ]
+    )
+    assert merged == "النهارده عملت refactor للـ API باستخدام Riverpod\n\nالخطوة الجاية اختبار"
+
+
+def test_rms_speech_spans_detects_two_utterances(tmp_path: Path):
+    wav = tmp_path / "sample.wav"
+    sr = 16000
+    samples = []
+    # 0.5s silence, 1.0s tone, 0.8s silence, 1.0s tone, 0.5s silence
+    for dur, amp in [(0.5, 0), (1.0, 6000), (0.8, 0), (1.0, 6000), (0.5, 0)]:
+        for i in range(int(sr * dur)):
+            val = int(amp * math.sin(2 * math.pi * 440 * i / sr)) if amp else 0
+            samples.append(struct.pack("<h", val))
+    with wave.open(str(wav), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(b"".join(samples))
+    spans = rms_speech_spans(wav)
+    assert len(spans) == 2
+
+
+def test_clean_transcript_strips_cohere_silence_markers():
+    from tools.local_stt_server.engine import clean_transcript
+
+    assert clean_transcript("@@@فراغ") == ""
+    assert clean_transcript("النهارده @@@فراغ عملت   refactor") == "النهارده عملت refactor"

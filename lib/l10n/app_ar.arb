@@ -2275,5 +2275,7 @@
   "rdDraftFailed": "تعذّر حفظ المسودة على جهازك. أعد المحاولة قبل الإغلاق.",
   "rdOnDevice": "على هذا الجهاز",
   "googleIdentityError": "تعذّر التحقق من حساب Google. حاول مرة أخرى.",
-  "googleServiceError": "تسجيل الدخول بـ Google غير متاح حاليًا. حاول مرة أخرى."
+  "googleServiceError": "تسجيل الدخول بـ Google غير متاح حاليًا. حاول مرة أخرى.",
+  "laptopSttTitle": "التفريغ المحلي (اللاب)",
+  "laptopSttSubtitle": "بث لحظي عربي وإنجليزي عبر USB adb reverse (Cohere 2 Nano + تحسين بـ Cohere Arabic 2B)."
 }
