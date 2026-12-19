@@ -1,3 +1,5 @@
+import 'package:fikra/app/providers.dart';
+import 'package:fikra/core/theme/redesign_tokens.dart';
 import 'package:fikra/l10n/localizations.dart';
 import 'package:fikra/features/workspace/graph_screen.dart';
 import 'package:fikra/features/account/session_controller.dart';
@@ -154,4 +156,27 @@ void main() {
     expect(tester.takeException(), isNull);
     await cleanup(tester);
   });
+  for (final theme in [AppTheme.light, AppTheme.dark]) {
+    testWidgets('preview info dialog renders on opaque surface in ${theme.name} mode', (tester) async {
+      await boot(tester, theme: theme);
+      await tapVisible(tester, find.byKey(const ValueKey('development-banner')));
+      final dialog = find.byType(AlertDialog);
+      expect(dialog, findsOneWidget);
+      final material = tester.widget<Material>(
+        find.descendant(of: find.byType(Dialog), matching: find.byType(Material)).first,
+      );
+      final expected = RdColors(theme == AppTheme.dark);
+      expect(material.color, expected.surface);
+      expect(material.color!.a, 1.0);
+      expect(
+        material.shape,
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: expected.line),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      await cleanup(tester);
+    });
+  }
 }

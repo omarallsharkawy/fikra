@@ -1,8 +1,10 @@
+import 'package:fikra/app/product_router.dart';
 import 'package:fikra/data/product/development/development_knowledge.dart';
 import 'package:fikra/data/product/models.dart';
 import 'package:fikra/features/workspace/note_graph.dart';
 import 'package:fikra/l10n/localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/app_harness.dart' show loadAppFonts;
@@ -85,6 +87,16 @@ void main() {
     expect(find.byType(ProductNoteGraph), findsNothing);
     expect(find.text(l.productNoCompletedNotesInThisProjectYet), findsOneWidget);
     expect(find.text(l.rdLinks(0, 0)), findsOneWidget);
+
+    final router = ProviderScope.containerOf(tester.element(find.byType(MaterialApp))).read(productRouterProvider);
+    expect(router.routeInformationProvider.value.uri.path, '/links');
+    await tapVisible(tester, find.text(l.rdStart));
+    expect(router.routeInformationProvider.value.uri.path, '/add');
+    expect(find.byKey(const ValueKey('save-product-note')), findsOneWidget);
+    await tapVisible(tester, find.byKey(const ValueKey('composer-close')));
+    expect(router.routeInformationProvider.value.uri.path, '/links');
+    expect(find.text(l.productNoCompletedNotesInThisProjectYet), findsOneWidget);
+
     expect(tester.takeException(), isNull);
     await cleanup(tester);
   });

@@ -247,23 +247,32 @@ class _ProductConversationScreenState extends State<ProductConversationScreen> {
                 ],
               ),
             ),
-            SliverToBoxAdapter(
-              child: c.current == null ? const NavigationInsetSpacer(extra: 16) : const SizedBox(height: 16),
-            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 16)),
           ],
         ),
-        footer: c.current == null
-            ? null
-            : NavigationInsetPadding(
-                child: _ChatComposer(
-                  key: ValueKey('chat-draft-${current!.conversation.id}'),
-                  controller: c,
-                  maxLines: composerLines,
-                ),
-              ),
+        footer: NavigationInsetPadding(
+          child: _ChatComposer(
+            key: ValueKey('chat-draft-${current?.conversation.id ?? 'new'}'),
+            controller: c,
+            maxLines: composerLines,
+            locked: locked,
+            onSend: () {
+              if (c.current == null) {
+                _ask(c, c.draft, () => scope == w.scope && identical(_attachedChat, c));
+              } else {
+                c.send();
+              }
+            },
+          ),
+        ),
       );
     },
   );
+}
+
+String _formatSourceTitle(String title) {
+  final chars = title.characters;
+  return chars.length > 14 ? '${chars.take(14).toString().trimRight()}…' : title;
 }
 
 class _ConversationChip extends StatelessWidget {
@@ -350,7 +359,7 @@ class _MessageBubble extends StatelessWidget {
                           key: ValueKey('chat-source-${source.noteId}'),
                           label: source.title ?? l.rdUntitled,
                           child: _ConversationChip(
-                            (source.title ?? l.rdUntitled).characters.take(14).toString(),
+                            _formatSourceTitle(source.title ?? l.rdUntitled),
                             onTap: () => context.push('/note/${source.noteId}'),
                           ),
                         ),
@@ -419,9 +428,17 @@ class _AssistantBorder extends ShapeBorder {
 }
 
 class _ChatComposer extends StatefulWidget {
-  const _ChatComposer({super.key, required this.controller, required this.maxLines});
+  const _ChatComposer({
+    super.key,
+    required this.controller,
+    required this.maxLines,
+    required this.locked,
+    required this.onSend,
+  });
   final int maxLines;
   final ConversationController controller;
+  final bool locked;
+  final VoidCallback onSend;
   @override
   State<_ChatComposer> createState() => _ChatComposerState();
 }
@@ -484,19 +501,27 @@ class _ChatComposerState extends State<_ChatComposer> {
           ),
           ValueListenableBuilder<int>(
             valueListenable: c.draftListenable,
-            builder: (context, _, _) => Container(
-              decoration: BoxDecoration(
-                color: c.canSend ? context.rd.lime : context.rd.surface2,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: RdIconButton(
-                'send',
-                key: const ValueKey('send-chat'),
-                label: context.l10n.productSend,
-                color: c.canSend ? context.rd.onLime : context.rd.muted,
-                onPressed: c.canSend ? c.send : null,
-              ),
-            ),
+            builder: (context, _, _) {
+              final retryReady = c.retryAt == null || !DateTime.now().isBefore(c.retryAt!);
+              final canSend =
+                  !widget.locked &&
+                  (c.current != null
+                      ? c.canSend
+                      : c.accountId != null && c.projectId != null && c.draft.trim().isNotEmpty && retryReady);
+              return Container(
+                decoration: BoxDecoration(
+                  color: canSend ? context.rd.lime : context.rd.surface2,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: RdIconButton(
+                  'send',
+                  key: const ValueKey('send-chat'),
+                  label: context.l10n.productSend,
+                  color: canSend ? context.rd.onLime : context.rd.muted,
+                  onPressed: canSend ? widget.onSend : null,
+                ),
+              );
+            },
           ),
         ],
       ),

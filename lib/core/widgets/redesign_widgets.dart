@@ -60,21 +60,13 @@ class RdLogo extends StatelessWidget {
   const RdLogo({super.key});
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: Container(
-      width: 34,
-      height: 34,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: context.rd.lime, borderRadius: BorderRadius.circular(10)),
-      child: Text(
-        'f.',
-        textDirection: TextDirection.ltr,
-        style: TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          height: 1.6,
-          color: context.rd.onLime,
-        ),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: Image.asset(
+        context.rd.dark ? 'assets/icons/fikrah-icon-dark-mode.png' : 'assets/icons/fikrah-icon-light-mode.png',
+        width: 34,
+        height: 34,
+        fit: BoxFit.cover,
       ),
     ),
   );
@@ -136,6 +128,13 @@ class _IconPainter extends CustomPainter {
       case 'plus':
         line(12, 5, 12, 19);
         line(5, 12, 19, 12);
+      case 'minus':
+        line(5, 12, 19, 12);
+      case 'fit':
+        path(const [Offset(4, 9), Offset(4, 4), Offset(9, 4)]);
+        path(const [Offset(15, 4), Offset(20, 4), Offset(20, 9)]);
+        path(const [Offset(20, 15), Offset(20, 20), Offset(15, 20)]);
+        path(const [Offset(9, 20), Offset(4, 20), Offset(4, 15)]);
       case 'back':
         path(const [Offset(15, 5), Offset(8, 12), Offset(15, 19)]);
       case 'more':
@@ -303,11 +302,12 @@ class RdChip extends StatelessWidget {
     this.small = false,
     this.icon,
     this.color,
+    this.semanticsLabel,
   });
   final String label;
   final bool selected, small;
   final VoidCallback? onPressed;
-  final String? icon;
+  final String? icon, semanticsLabel;
   final Color? color;
   @override
   Widget build(BuildContext context) {
@@ -335,20 +335,22 @@ class RdChip extends StatelessWidget {
         ],
       ),
     );
-    return onPressed == null
-        ? child
-        : Semantics(
-            selected: selected,
-            button: true,
-            child: InkWell(
-              onTap: onPressed,
-              borderRadius: BorderRadius.circular(99),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-                child: Align(alignment: Alignment.topCenter, widthFactor: 1, heightFactor: 1, child: child),
-              ),
-            ),
-          );
+    if (onPressed == null) {
+      return semanticsLabel == null ? child : Semantics(label: semanticsLabel, child: child);
+    }
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: semanticsLabel,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(99),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+          child: Align(alignment: Alignment.center, widthFactor: 1, heightFactor: 1, child: child),
+        ),
+      ),
+    );
   }
 }
 
@@ -413,7 +415,12 @@ class RdPage extends StatelessWidget {
                       else
                         const RdLogo(),
                       const SizedBox(width: 8),
-                      Expanded(child: RdText(title, size: 22, weight: FontWeight.w600, lines: 1)),
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: RdText(title, size: 22, weight: FontWeight.w600, lines: 1),
+                        ),
+                      ),
                       ?trailing,
                     ],
                   ),

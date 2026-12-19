@@ -2,6 +2,7 @@ import 'smart_input.dart';
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/localizations.dart';
 import '../theme/redesign_tokens.dart';
 import 'redesign_widgets.dart';
 
@@ -21,10 +22,24 @@ class RdSearch extends StatefulWidget {
 
 class _RdSearchState extends State<RdSearch> {
   late final _controller = TextEditingController(text: widget.value);
+  late bool _hasText = widget.value.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_syncHasText);
+  }
+
+  void _syncHasText() {
+    final hasText = _controller.text.isNotEmpty;
+    if (hasText != _hasText) setState(() => _hasText = hasText);
+  }
+
   @override
   void didUpdateWidget(RdSearch old) {
     super.didUpdateWidget(old);
     if (_controller.text != widget.value) {
+      _hasText = widget.value.isNotEmpty;
       _controller.value = TextEditingValue(
         text: widget.value,
         selection: TextSelection.collapsed(offset: widget.value.length),
@@ -32,8 +47,14 @@ class _RdSearchState extends State<RdSearch> {
     }
   }
 
+  void _clear() {
+    _controller.clear();
+    widget.onChanged('');
+  }
+
   @override
   void dispose() {
+    _controller.removeListener(_syncHasText);
     _controller.dispose();
     super.dispose();
   }
@@ -41,7 +62,7 @@ class _RdSearchState extends State<RdSearch> {
   @override
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.only(bottom: 10),
-    padding: const EdgeInsets.symmetric(horizontal: 12),
+    padding: EdgeInsetsDirectional.only(start: 12, end: _hasText ? 2 : 12),
     decoration: BoxDecoration(
       color: context.rd.surface,
       border: Border.all(color: context.rd.line),
@@ -72,6 +93,13 @@ class _RdSearchState extends State<RdSearch> {
             ),
           ),
         ),
+        if (_hasText)
+          RdIconButton(
+            'x',
+            label: context.l10n.clearSearch,
+            color: context.rd.muted,
+            onPressed: _clear,
+          ),
       ],
     ),
   );
