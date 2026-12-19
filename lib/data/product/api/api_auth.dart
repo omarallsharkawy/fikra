@@ -3,7 +3,7 @@ import '../repositories.dart';
 import 'api_client.dart';
 import 'api_models.dart';
 
-class ApiAuthRepository implements AuthRepository {
+class ApiAuthRepository implements AuthRepository, ProfileUpdateRepository {
   static const _authTimeout = Duration(seconds: 20);
 
   ApiAuthRepository(this.api, {this.clock = DateTime.now});
@@ -88,6 +88,18 @@ class ApiAuthRepository implements AuthRepository {
     await api.request('POST', '/v1/auth/refresh', json: {'refresh_token': current.refresh}, timeout: _authTimeout),
     (raw) => tokensFromJson(raw, clock()),
   );
+  @override
+  Future<Account> updateDisplayName(String accountId, String name) async => _decode(
+    await api.request(
+      'PATCH',
+      '/v1/auth/me',
+      accountId: accountId,
+      json: {'name': name.trim()},
+      timeout: _authTimeout,
+    ),
+    accountFromJson,
+  );
+
   @override
   Future<bool> logout(TokenPair? tokens) async {
     if (tokens == null) return true;

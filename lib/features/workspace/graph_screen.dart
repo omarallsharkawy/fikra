@@ -152,7 +152,7 @@ class _ProductGraphScreenState extends ConsumerState<ProductGraphScreen> {
                   children: [
                     RdIcon('map', size: 36, color: context.rd.muted),
                     RdText(l.productNoCompletedNotesInThisProjectYet, size: 19, align: TextAlign.center),
-                    RdButton(l.rdStart, onPressed: () => context.push('/add')),
+                    RdButton(l.rdStart, onPressed: () => context.go('/add')),
                     RdButton(l.productReloadMap, primary: false, onPressed: w.graphLoading ? null : w.loadGraph),
                   ],
                 ),

@@ -3,12 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/product_runtime.dart';
 import '../../app/providers.dart';
+import '../../data/product/models.dart';
 import '../../l10n/localizations.dart';
 import '../../core/widgets/fikra_widgets.dart';
+import '../../core/widgets/redesign_segments.dart';
 import '../../core/widgets/redesign_widgets.dart';
 import '../../core/theme/redesign_tokens.dart';
 import '../workspace/product_widgets.dart';
+import 'google_identity.dart';
 import 'session_controller.dart';
 import 'profile_controller.dart';
 import 'product_welcome.dart';
@@ -25,14 +29,17 @@ class ProductAccountScreen extends StatefulWidget {
 }
 
 class _ProductAccountScreenState extends State<ProductAccountScreen> {
+  final _formKey = GlobalKey<FormState>();
   String _email = '', _password = '', _token = '', _name = '';
-  bool _register = false, _loginForm = false;
+  bool _register = false, _loginForm = false, _nameTouched = false;
   bool get _validEmail => RegExp(r'^\S+@\S+\.\S+$').hasMatch(_email.trim());
+
   void _screen({required bool register, bool login = true}) {
     FocusScope.of(context).unfocus();
     setState(() {
       _register = register;
       _loginForm = login;
+      _nameTouched = false;
       _password = '';
       _token = '';
     });
@@ -40,6 +47,7 @@ class _ProductAccountScreenState extends State<ProductAccountScreen> {
 
   Future<void> _submit(Future<void> Function() action) async {
     FocusScope.of(context).unfocus();
+    if (_formKey.currentState != null && !_formKey.currentState!.validate()) return;
     await action();
   }
 
@@ -51,53 +59,24 @@ class _ProductAccountScreenState extends State<ProductAccountScreen> {
       if (s.stage == SessionStage.authenticated) return ProductMeScreen(runtime: r);
       final preview = s.repository.isDevelopment;
       final verifying = s.stage == SessionStage.awaitingVerification;
-      final recovery = [
+      final recovery = const [
         SessionStage.recoveryRequest,
         SessionStage.recoverySent,
         SessionStage.recoveryConfirm,
       ].contains(s.stage);
-      final sent = s.stage == SessionStage.recoverySent, reset = s.stage == SessionStage.recoveryConfirm;
+      final sent = s.stage == SessionStage.recoverySent;
+      final reset = s.stage == SessionStage.recoveryConfirm;
       final welcome = !s.needsGoogleName && !verifying && !recovery && !_loginForm && !_register;
       final validCode = preview ? _token.isNotEmpty : RegExp(r'^[0-9]{6}$').hasMatch(_token);
       final passwordLength = _password.runes.length;
       final validPassword = passwordLength >= ((_register || reset) ? 5 : 1) && passwordLength <= 128;
       final enabled = !s.busy && !s.coolingDown;
       final googleIdentity = ProviderScope.containerOf(context).read(googleIdentityProvider);
-      final title = s.needsGoogleName
-          ? l.rdNm
-          : verifying
-          ? l.uxVerifyTitle
-          : reset
-          ? l.uxResetTitle
-          : sent
-          ? l.uxRecoverySentTitle
-          : recovery
-          ? l.uxRecoveryTitle
-          : _register
-          ? l.rdMk
-          : l.rdWb;
-      final subtitle = verifying
-          ? l.apiVerifyHint
-          : reset
-          ? l.apiResetHint
-          : sent
-          ? l.authRecoverySentHint
-          : recovery
-          ? l.authRecoveryHint
-          : _register
-          ? l.rdMks
-          : l.rdWbs;
-      final notice = switch (s.notice) {
-        'verified' => l.apiVerified,
-        'reset' => l.apiResetComplete,
-        'localLogout' || 'logout' => l.apiSignedOut,
-        'verificationRequested' => verifying ? null : l.apiCodeAcknowledgment,
-        _ => null,
-      };
+      final (title, subtitle) = _resolveHeadings(l, s, verifying: verifying, recovery: recovery, sent: sent, reset: reset);
+      final notice = _resolveNotice(l, s.notice, verifying: verifying);
+
       Future<void> authenticate() => _submit(() async {
         if (_register) {
-          // The deployed registration schema requires name. Keep a device copy
-          // for local profile edits until a profile update endpoint is available.
           final address = _email, name = _name, epoch = s.epoch;
           await s.register(address, _password, name: name);
           if (mounted && s.epoch == epoch && s.stage == SessionStage.awaitingVerification && s.failure == null) {
@@ -107,224 +86,95 @@ class _ProductAccountScreenState extends State<ProductAccountScreen> {
           await s.login(_email, _password);
         }
       });
-      final children = <Widget>[
+
+      final body = <Widget>[
         if (notice != null) Semantics(liveRegion: true, child: RdText(notice, size: 13, color: context.rd.muted)),
         if (s.stage == SessionStage.expired) RdText(l.productYourSessionExpiredSignInAgain, color: context.rd.muted),
-        if (s.needsGoogleName) ...[
-          RdText(l.rdNm, size: 18, weight: FontWeight.w600),
-          RedesignAuthField(
-            key: const ValueKey('google-name'),
-            value: _name,
-            label: l.rdNm,
-            onChanged: (v) => setState(() => _name = v),
+        if (s.needsGoogleName)
+          _GoogleNameStep(
+            name: _name,
             enabled: enabled,
-            autofillHints: const [AutofillHints.givenName],
-            inputFormatters: [LengthLimitingTextInputFormatter(40)],
-          ),
-          if (s.failure != null) ProductAuthFeedback(s.failure!),
-          RdButton(
-            l.uiContinueGoogle,
-            key: const ValueKey('google-name-submit'),
-            loading: s.busy,
-            onPressed: enabled && ProfileController.validName(_name)
-                ? () => _submit(() => s.completeGoogleName(_name))
-                : null,
-          ),
-          _AuthLink(
-            l.productCancel,
-            onPressed: enabled
-                ? () {
-                    r.profile.clearFailure();
-                    s.show(SessionStage.unauthenticated);
-                  }
-                : null,
-          ),
-        ] else if (welcome) ...[
-          ProductWelcome(
             busy: s.busy,
+            failure: s.failure,
+            onNameChanged: (v) => setState(() => _name = v),
+            onSubmit: () => _submit(() => s.completeGoogleName(_name)),
+            onCancel: () {
+              r.profile.clearFailure();
+              s.show(SessionStage.unauthenticated);
+            },
+          )
+        else if (welcome)
+          _AuthWelcomeStep(
+            session: s,
             preview: preview,
-            onSignup: enabled
-                ? () {
-                    _screen(register: true);
-                    r.profile.clearFailure();
-                    s.show(s.stage);
-                  }
-                : null,
-            onLogin: enabled
-                ? () {
-                    _screen(register: false);
-                    r.profile.clearFailure();
-                    s.show(s.stage);
-                  }
-                : null,
-            onSample: enabled ? () => s.login('reader@example.invalid', 'fixture-only') : null,
-            onEmpty: enabled ? () => s.login('other@example.invalid', 'fixture-only') : null,
+            enabled: enabled,
+            googleIdentity: googleIdentity,
+            onSignup: () {
+              _screen(register: true);
+              r.profile.clearFailure();
+              s.show(s.stage);
+            },
+            onLogin: () {
+              _screen(register: false);
+              r.profile.clearFailure();
+              s.show(s.stage);
+            },
+            onGoogle: () => _submit(() => s.googleWith(googleIdentity)),
+          )
+        else
+          _AuthFormStep(
+            formKey: _formKey,
+            runtime: r,
+            googleIdentity: googleIdentity,
+            register: _register,
+            verifying: verifying,
+            recovery: recovery,
+            sent: sent,
+            reset: reset,
+            preview: preview,
+            enabled: enabled,
+            name: _name,
+            email: _email,
+            password: _password,
+            token: _token,
+            nameTouched: _nameTouched,
+            validEmail: _validEmail,
+            validPassword: validPassword,
+            validCode: validCode,
+            onNameChanged: (v) => setState(() {
+              _name = v;
+              _nameTouched = true;
+            }),
+            onEmailChanged: (v) => setState(() => _email = v),
+            onPasswordChanged: (v) => setState(() => _password = v),
+            onTokenChanged: (v) => setState(() => _token = v),
+            onForgot: () {
+              _screen(register: false);
+              s.show(SessionStage.recoveryRequest);
+            },
+            onVerify: () => _submit(() async {
+              await s.verify(_token);
+              if (mounted && s.stage == SessionStage.unauthenticated) _screen(register: false);
+            }),
+            onConfirmRecovery: () => _submit(() async {
+              await s.confirmRecovery(_token, _password);
+              if (mounted && s.stage == SessionStage.unauthenticated) _screen(register: false);
+            }),
+            onRequestRecovery: () => _submit(() => s.recover(_email)),
+            onBackToSignIn: () {
+              _screen(register: false);
+              s.show(SessionStage.unauthenticated);
+            },
+            onAuthenticate: authenticate,
+            onGoogle: () => _submit(() => s.googleWith(googleIdentity)),
+            onToggleMode: () {
+              _screen(register: !_register);
+              r.profile.clearFailure();
+              s.show(s.stage);
+            },
           ),
-          if (!preview && googleIdentity.available) ...[
-            const SizedBox(height: 10),
-            RdButton(
-              l.uiContinueGoogle,
-              key: const ValueKey('google-sign-in'),
-              primary: false,
-              loading: s.googleActive,
-              onPressed: enabled ? () => _submit(() => s.googleWith(googleIdentity)) : null,
-            ),
-          ],
-          if (s.failure != null) ProductAuthFeedback(s.failure!),
-        ] else ...[
-          if (_register && !verifying && !recovery)
-            RedesignAuthField(
-              key: const ValueKey('account-name'),
-              value: _name,
-              label: l.rdNm,
-              onChanged: (v) => setState(() => _name = v),
-              enabled: !s.busy,
-              autofillHints: const [AutofillHints.givenName],
-              inputFormatters: [LengthLimitingTextInputFormatter(40)],
-            ),
-          if (!verifying && !reset && !sent)
-            RedesignAuthField(
-              key: const ValueKey('account-email'),
-              value: _email,
-              label: l.rdEm,
-              onChanged: (v) => setState(() => _email = v),
-              enabled: !s.busy,
-              content: InputContent.identifier,
-              keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
-              action: recovery ? TextInputAction.done : TextInputAction.next,
-            ),
-          if (verifying || reset) ...[
-            RdText(s.email, size: 13, color: context.rd.muted, direction: TextDirection.ltr),
-            RedesignAuthField(
-              key: const ValueKey('account-token'),
-              value: _token,
-              label: preview ? l.productFixtureActionToken : l.apiSixDigitCode,
-              onChanged: (v) => setState(() => _token = v),
-              enabled: !s.busy,
-              keyboardType: preview ? null : TextInputType.number,
-              content: InputContent.identifier,
-              autofillHints: const [AutofillHints.oneTimeCode],
-              inputFormatters: preview
-                  ? null
-                  : [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-              action: reset ? TextInputAction.next : TextInputAction.done,
-            ),
-          ],
-          if ((!verifying && !recovery) || reset)
-            RedesignAuthField(
-              key: const ValueKey('account-password'),
-              value: _password,
-              label: reset ? l.apiNewPassword : l.rdPw,
-              password: true,
-              onChanged: (v) => setState(() => _password = v),
-              enabled: !s.busy,
-              content: InputContent.identifier,
-              action: TextInputAction.done,
-              autofillHints: [reset || _register ? AutofillHints.newPassword : AutofillHints.password],
-            ),
-          if (_register && !verifying && !recovery) ...[_PasswordStrength(value: _password)],
-          if (!verifying && !recovery && !_register)
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: _AuthLink(
-                l.rdFg,
-                onPressed: enabled
-                    ? () {
-                        _screen(register: false);
-                        s.show(SessionStage.recoveryRequest);
-                      }
-                    : null,
-              ),
-            ),
-          if (s.failure != null)
-            ProductAuthFeedback(s.failure!)
-          else if (r.profile.failure != null)
-            ProductFailureView(r.profile.failure!)
-          else if (!verifying && !recovery)
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 22),
-              child: _register && _email.isNotEmpty && !_validEmail
-                  ? RdText(l.rdEmerr, size: 13, color: context.rd.red)
-                  : null,
-            ),
-          if (verifying) ...[
-            RdButton(
-              l.apiVerifyEmail,
-              key: const ValueKey('verify-email'),
-              loading: s.busy,
-              onPressed: enabled && validCode
-                  ? () => _submit(() async {
-                      await s.verify(_token);
-                      if (mounted && s.stage == SessionStage.unauthenticated) _screen(register: false);
-                    })
-                  : null,
-            ),
-            _AuthLink(l.apiResendCode, onPressed: enabled ? s.resend : null),
-          ] else if (recovery) ...[
-            if (sent) ...[
-              RdText(l.apiRecoveryAcknowledgment, color: context.rd.muted),
-              RdButton(l.apiHaveCode, onPressed: enabled ? () => s.show(SessionStage.recoveryConfirm) : null),
-            ] else if (reset) ...[
-              RdButton(
-                l.uxResetPassword,
-                loading: s.busy,
-                onPressed: enabled && validCode && validPassword
-                    ? () => _submit(() async {
-                        await s.confirmRecovery(_token, _password);
-                        if (mounted && s.stage == SessionStage.unauthenticated) _screen(register: false);
-                      })
-                    : null,
-              ),
-              _AuthLink(l.apiResendCode, onPressed: enabled ? () => s.recover(s.email) : null),
-            ] else
-              RdButton(
-                l.uxRequestReset,
-                loading: s.busy,
-                onPressed: enabled && _validEmail ? () => _submit(() => s.recover(_email)) : null,
-              ),
-            _AuthLink(
-              l.productBackToSignIn,
-              onPressed: enabled
-                  ? () {
-                      _screen(register: false);
-                      s.show(SessionStage.unauthenticated);
-                    }
-                  : null,
-            ),
-          ] else ...[
-            RdButton(
-              _register ? l.rdMk : l.rdLi,
-              key: const ValueKey('account-submit'),
-              loading: s.busy && !s.googleActive,
-              onPressed: enabled && _validEmail && validPassword && (!_register || ProfileController.validName(_name))
-                  ? authenticate
-                  : null,
-            ),
-            if (!preview && googleIdentity.available) ...[
-              const SizedBox(height: 10),
-              RdButton(
-                l.uiContinueGoogle,
-                key: const ValueKey('google-sign-in'),
-                primary: false,
-                loading: s.googleActive,
-                onPressed: enabled ? () => _submit(() => s.googleWith(googleIdentity)) : null,
-              ),
-            ],
-            if (_register) RdText(l.rdTerms, size: 12.5, color: context.rd.muted, align: TextAlign.center),
-            _AuthLink(
-              _register ? l.rdAh : l.rdNw,
-              onPressed: enabled
-                  ? () {
-                      _screen(register: !_register);
-                      r.profile.clearFailure();
-                      s.show(s.stage);
-                    }
-                  : null,
-            ),
-          ],
-        ],
       ];
+
       return ProductAuthLayout(
         key: ValueKey((welcome, verifying, recovery, reset, _register, s.needsGoogleName)),
         title: title,
@@ -341,10 +191,359 @@ class _ProductAccountScreenState extends State<ProductAccountScreen> {
                 s.show(verifying || recovery ? SessionStage.unauthenticated : s.stage);
               }
             : null,
-        children: children,
+        children: body,
       );
     },
   );
+
+  (String, String) _resolveHeadings(
+    AppLocalizations l,
+    SessionController s, {
+    required bool verifying,
+    required bool recovery,
+    required bool sent,
+    required bool reset,
+  }) {
+    final title = s.needsGoogleName
+        ? l.rdNm
+        : verifying
+        ? l.uxVerifyTitle
+        : reset
+        ? l.uxResetTitle
+        : sent
+        ? l.uxRecoverySentTitle
+        : recovery
+        ? l.uxRecoveryTitle
+        : _register
+        ? l.rdMk
+        : l.rdWb;
+    final subtitle = verifying
+        ? l.apiVerifyHint
+        : reset
+        ? l.apiResetHint
+        : sent
+        ? l.authRecoverySentHint
+        : recovery
+        ? l.authRecoveryHint
+        : _register
+        ? l.rdMks
+        : l.rdWbs;
+    return (title, subtitle);
+  }
+
+  String? _resolveNotice(AppLocalizations l, String? code, {required bool verifying}) => switch (code) {
+    'verified' => l.apiVerified,
+    'reset' => l.apiResetComplete,
+    'localLogout' || 'logout' => l.apiSignedOut,
+    'verificationRequested' => verifying ? null : l.apiCodeAcknowledgment,
+    _ => null,
+  };
+}
+
+class _GoogleNameStep extends StatelessWidget {
+  const _GoogleNameStep({
+    required this.name,
+    required this.enabled,
+    required this.busy,
+    required this.failure,
+    required this.onNameChanged,
+    required this.onSubmit,
+    required this.onCancel,
+  });
+  final String name;
+  final bool enabled, busy;
+  final ProductFailure? failure;
+  final ValueChanged<String> onNameChanged;
+  final VoidCallback onSubmit, onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        RdText(l.rdNm, size: 18, weight: FontWeight.w600),
+        RedesignAuthField(
+          key: const ValueKey('google-name'),
+          value: name,
+          label: l.rdNm,
+          onChanged: onNameChanged,
+          enabled: enabled,
+          autofillHints: const [AutofillHints.givenName],
+          inputFormatters: [LengthLimitingTextInputFormatter(40)],
+          validator: (v) => ProfileController.validName(v ?? '') ? null : l.rdNameInvalid,
+        ),
+        if (failure != null) ProductAuthFeedback(failure!),
+        RdButton(
+          l.uiContinueGoogle,
+          key: const ValueKey('google-name-submit'),
+          loading: busy,
+          onPressed: enabled && ProfileController.validName(name) ? onSubmit : null,
+        ),
+        _AuthLink(l.productCancel, onPressed: enabled ? onCancel : null),
+      ],
+    );
+  }
+}
+
+class _AuthWelcomeStep extends StatelessWidget {
+  const _AuthWelcomeStep({
+    required this.session,
+    required this.preview,
+    required this.enabled,
+    required this.googleIdentity,
+    required this.onSignup,
+    required this.onLogin,
+    required this.onGoogle,
+  });
+  final SessionController session;
+  final bool preview, enabled;
+  final GoogleIdentity googleIdentity;
+  final VoidCallback onSignup, onLogin, onGoogle;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        ProductWelcome(
+          busy: session.busy,
+          preview: preview,
+          onSignup: enabled ? onSignup : null,
+          onLogin: enabled ? onLogin : null,
+          onSample: enabled ? () => session.login('reader@example.invalid', 'fixture-only') : null,
+          onEmpty: enabled ? () => session.login('other@example.invalid', 'fixture-only') : null,
+        ),
+        if (!preview && googleIdentity.available) ...[
+          const SizedBox(height: 10),
+          RdButton(
+            l.uiContinueGoogle,
+            key: const ValueKey('google-sign-in'),
+            primary: false,
+            loading: session.googleActive,
+            onPressed: enabled ? onGoogle : null,
+          ),
+        ],
+        if (session.failure != null) ProductAuthFeedback(session.failure!),
+      ],
+    );
+  }
+}
+
+class _AuthFormStep extends StatelessWidget {
+  const _AuthFormStep({
+    required this.formKey,
+    required this.runtime,
+    required this.googleIdentity,
+    required this.register,
+    required this.verifying,
+    required this.recovery,
+    required this.sent,
+    required this.reset,
+    required this.preview,
+    required this.enabled,
+    required this.name,
+    required this.email,
+    required this.password,
+    required this.token,
+    required this.nameTouched,
+    required this.validEmail,
+    required this.validPassword,
+    required this.validCode,
+    required this.onNameChanged,
+    required this.onEmailChanged,
+    required this.onPasswordChanged,
+    required this.onTokenChanged,
+    required this.onForgot,
+    required this.onVerify,
+    required this.onConfirmRecovery,
+    required this.onRequestRecovery,
+    required this.onBackToSignIn,
+    required this.onAuthenticate,
+    required this.onGoogle,
+    required this.onToggleMode,
+  });
+
+  final GlobalKey<FormState> formKey;
+  final ProductRuntime runtime;
+  final GoogleIdentity googleIdentity;
+  final bool register, verifying, recovery, sent, reset, preview, enabled, nameTouched;
+  final bool validEmail, validPassword, validCode;
+  final String name, email, password, token;
+  final ValueChanged<String> onNameChanged, onEmailChanged, onPasswordChanged, onTokenChanged;
+  final VoidCallback onForgot, onVerify, onConfirmRecovery, onRequestRecovery, onBackToSignIn;
+  final VoidCallback onAuthenticate, onGoogle, onToggleMode;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = runtime.session, l = context.l10n;
+    return Form(
+      key: formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          if (register && !verifying && !recovery)
+            RedesignAuthField(
+              key: const ValueKey('account-name'),
+              value: name,
+              label: l.rdNm,
+              onChanged: onNameChanged,
+              enabled: !s.busy,
+              autofillHints: const [AutofillHints.givenName],
+              inputFormatters: [LengthLimitingTextInputFormatter(40)],
+              validator: (v) => ProfileController.validName(v ?? '') ? null : l.rdNameInvalid,
+            ),
+          if (!verifying && !reset && !sent)
+            RedesignAuthField(
+              key: const ValueKey('account-email'),
+              value: email,
+              label: l.rdEm,
+              onChanged: onEmailChanged,
+              enabled: !s.busy,
+              content: InputContent.identifier,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              action: recovery ? TextInputAction.done : TextInputAction.next,
+              validator: (v) => RegExp(r'^\S+@\S+\.\S+$').hasMatch((v ?? '').trim()) ? null : l.rdEmerr,
+            ),
+          if (verifying || reset) ...[
+            RdText(s.email, size: 13, color: context.rd.muted, direction: TextDirection.ltr),
+            RedesignAuthField(
+              key: const ValueKey('account-token'),
+              value: token,
+              label: preview ? l.productFixtureActionToken : l.apiSixDigitCode,
+              onChanged: onTokenChanged,
+              enabled: !s.busy,
+              keyboardType: preview ? null : TextInputType.number,
+              content: InputContent.identifier,
+              autofillHints: const [AutofillHints.oneTimeCode],
+              inputFormatters: preview
+                  ? null
+                  : [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+              action: reset ? TextInputAction.next : TextInputAction.done,
+              validator: (v) =>
+                  (preview ? (v ?? '').isNotEmpty : RegExp(r'^[0-9]{6}$').hasMatch(v ?? '')) ? null : l.apiSixDigitCode,
+            ),
+          ],
+          if ((!verifying && !recovery) || reset)
+            RedesignAuthField(
+              key: const ValueKey('account-password'),
+              value: password,
+              label: reset ? l.apiNewPassword : l.rdPw,
+              password: true,
+              onChanged: onPasswordChanged,
+              enabled: !s.busy,
+              content: InputContent.identifier,
+              action: TextInputAction.done,
+              autofillHints: [reset || register ? AutofillHints.newPassword : AutofillHints.password],
+              validator: (v) {
+                final len = (v ?? '').runes.length;
+                final minLen = (register || reset) ? 5 : 1;
+                return len >= minLen && len <= 128 ? null : l.rdPw;
+              },
+            ),
+          if (register && !verifying && !recovery) _PasswordStrength(value: password),
+          if (!verifying && !recovery && !register)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: _AuthLink(l.rdFg, onPressed: enabled ? onForgot : null),
+            ),
+          _AuthValidationBanner(
+            sessionFailure: s.failure,
+            profileFailure: runtime.profile.failure,
+            showClientErrors: !verifying && !reset && !sent,
+            invalidEmail: email.isNotEmpty && !validEmail,
+            invalidName: register && !recovery && !ProfileController.validName(name) && (nameTouched || (validEmail && validPassword)),
+          ),
+          if (verifying) ...[
+            RdButton(
+              l.apiVerifyEmail,
+              key: const ValueKey('verify-email'),
+              loading: s.busy,
+              onPressed: enabled && validCode ? onVerify : null,
+            ),
+            _AuthLink(l.apiResendCode, onPressed: enabled ? s.resend : null),
+          ] else if (recovery) ...[
+            if (sent) ...[
+              RdText(l.apiRecoveryAcknowledgment, color: context.rd.muted),
+              RdButton(l.apiHaveCode, onPressed: enabled ? () => s.show(SessionStage.recoveryConfirm) : null),
+            ] else if (reset) ...[
+              RdButton(
+                l.uxResetPassword,
+                loading: s.busy,
+                onPressed: enabled && validCode && validPassword ? onConfirmRecovery : null,
+              ),
+              _AuthLink(l.apiResendCode, onPressed: enabled ? () => s.recover(s.email) : null),
+            ] else
+              RdButton(
+                l.uxRequestReset,
+                loading: s.busy,
+                onPressed: enabled && validEmail ? onRequestRecovery : null,
+              ),
+            _AuthLink(l.productBackToSignIn, onPressed: enabled ? onBackToSignIn : null),
+          ] else ...[
+            RdButton(
+              register ? l.rdMk : l.rdLi,
+              key: const ValueKey('account-submit'),
+              loading: s.busy && !s.googleActive,
+              onPressed: enabled && validEmail && validPassword && (!register || ProfileController.validName(name))
+                  ? onAuthenticate
+                  : null,
+            ),
+            if (!preview && googleIdentity.available) ...[
+              const SizedBox(height: 10),
+              RdButton(
+                l.uiContinueGoogle,
+                key: const ValueKey('google-sign-in'),
+                primary: false,
+                loading: s.googleActive,
+                onPressed: enabled ? onGoogle : null,
+              ),
+            ],
+            if (register) RdText(l.rdTerms, size: 12.5, color: context.rd.muted, align: TextAlign.center),
+            _AuthLink(register ? l.rdAh : l.rdNw, onPressed: enabled ? onToggleMode : null),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AuthValidationBanner extends StatelessWidget {
+  const _AuthValidationBanner({
+    required this.sessionFailure,
+    required this.profileFailure,
+    required this.showClientErrors,
+    required this.invalidEmail,
+    required this.invalidName,
+  });
+  final ProductFailure? sessionFailure, profileFailure;
+  final bool showClientErrors, invalidEmail, invalidName;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    if (sessionFailure != null) return ProductAuthFeedback(sessionFailure!);
+    if (profileFailure != null) return ProductFailureView(profileFailure!);
+    if (!showClientErrors) return const SizedBox.shrink();
+    if (invalidEmail) {
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 22),
+        child: Semantics(liveRegion: true, child: RdText(l.rdEmerr, size: 13, color: context.rd.red)),
+      );
+    }
+    if (invalidName) {
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 22),
+        child: Semantics(liveRegion: true, child: RdText(l.rdNameInvalid, size: 13, color: context.rd.red)),
+      );
+    }
+    return const SizedBox(height: 22);
+  }
 }
 
 class _AuthLink extends StatelessWidget {
@@ -378,7 +577,7 @@ class _PasswordStrength extends StatelessWidget {
         : n >= 8
         ? 2
         : 1;
-    final c = [context.rd.surface2, context.rd.red, context.rd.orange, const Color(0xff3fb868)][s];
+    final c = [context.rd.surface2, context.rd.red, context.rd.orange, context.rd.green][s];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 14,
@@ -412,41 +611,31 @@ class _ProductPreferences extends ConsumerWidget {
   const _ProductPreferences();
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
     final theme = ref.watch(appThemeProvider).value ?? AppTheme.system;
     final language = ref.watch(appLanguageProvider).value ?? AppLanguage.en;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DropdownButtonFormField<AppTheme>(
-          key: ValueKey(theme),
-          initialValue: theme,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: context.l10n.appearance),
-          items: [
-            DropdownMenuItem(value: AppTheme.system, child: SmartText(context.l10n.themeSystem)),
-            DropdownMenuItem(value: AppTheme.light, child: SmartText(context.l10n.themeLight)),
-            DropdownMenuItem(value: AppTheme.dark, child: SmartText(context.l10n.themeDark)),
-          ],
-          onChanged: (value) {
-            if (value != null) runAction(context, () => ref.read(settingsRepoProvider).setTheme(value));
-          },
-        ),
-        const SizedBox(height: 16),
-        DropdownButtonFormField<AppLanguage>(
-          key: ValueKey(language),
-          initialValue: language,
-          isExpanded: true,
-          decoration: InputDecoration(labelText: context.l10n.languageSection),
-          items: [
-            DropdownMenuItem(value: AppLanguage.system, child: SmartText(context.l10n.languageSystem)),
-            DropdownMenuItem(value: AppLanguage.ar, child: SmartText(context.l10n.languageArabic)),
-            DropdownMenuItem(value: AppLanguage.en, child: SmartText(context.l10n.languageEnglish)),
-          ],
-          onChanged: (value) {
-            if (value != null) runAction(context, () => ref.read(settingsRepoProvider).setLanguage(value));
-          },
-        ),
-      ],
+    return RdCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          RdText(l.rdLang, weight: FontWeight.w600),
+          RdSegments<AppLanguage>(
+            values: {
+              AppLanguage.system: l.languageSystem,
+              AppLanguage.ar: l.languageArabic,
+              AppLanguage.en: l.languageEnglish,
+            },
+            selected: language,
+            onChanged: (value) => runAction(context, () => ref.read(settingsRepoProvider).setLanguage(value)),
+          ),
+          RdText(l.rdTheme, weight: FontWeight.w600),
+          RdSegments<AppTheme>(
+            values: {AppTheme.light: l.rdLight, AppTheme.dark: l.rdDark, AppTheme.system: l.rdSys},
+            selected: theme,
+            onChanged: (value) => runAction(context, () => ref.read(settingsRepoProvider).setTheme(value)),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -454,20 +643,25 @@ class _ProductPreferences extends ConsumerWidget {
 class ProductSettingsScreen extends StatelessWidget {
   const ProductSettingsScreen({super.key});
   @override
-  Widget build(BuildContext context) => ProductScaffold(
+  Widget build(BuildContext context) => RdPage(
     title: context.l10n.uiSettings,
-    back: true,
+    back: () => context.canPop() ? context.pop() : context.go('/notes'),
     children: [
-      Card(
-        child: ListTile(
-          key: const ValueKey('manage-product-projects'),
-          leading: const Icon(Icons.folder_outlined),
-          title: SmartText(context.l10n.projectsTitle),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => context.push('/settings/projects'),
+      RdCard(
+        key: const ValueKey('manage-product-projects'),
+        onTap: () => context.push('/settings/projects'),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Row(
+            spacing: 12,
+            children: [
+              const RdIcon('file'),
+              Expanded(child: RdText(context.l10n.projectsTitle, weight: FontWeight.w500)),
+              RdIcon('chev', color: context.rd.muted),
+            ],
+          ),
         ),
       ),
-      const SizedBox(height: 20),
       const _ProductPreferences(),
     ],
   );
