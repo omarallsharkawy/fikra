@@ -315,6 +315,16 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
                       child: RdText(title, weight: FontWeight.w600, lines: 1),
                     ),
                   ),
+                  if (note != null && w.supportsFavorite)
+                    RdIconButton(
+                      'pin',
+                      key: const ValueKey('note-pin'),
+                      label: note.isFavorite ? l.rdUnpin : l.rdPin,
+                      color: note.isFavorite ? context.rd.limeBright : context.rd.muted,
+                      onPressed: w.busy || w.coolingDown || pending != null
+                          ? null
+                          : () => w.setFavorite(!note.isFavorite, reviewedNoteId: note.id),
+                    ),
                   RdIconButton(
                     'more',
                     key: const ValueKey('note-menu'),

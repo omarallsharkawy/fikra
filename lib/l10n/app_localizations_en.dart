@@ -3382,4 +3382,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sttLocalModelMode => 'Local model mode';
+
+  @override
+  String get authGoogleHint => 'No email or password required';
+
+  @override
+  String get apiSpamHint => 'Check Spam or Junk if it doesn\'t arrive.';
+
+  @override
+  String get apiChangeEmail => 'Change email';
+
+  @override
+  String get rdManage => 'Manage';
+
+  @override
+  String get rdMapLegend => 'Solid: direct link · Dot: tag';
 }

@@ -384,6 +384,25 @@ class _MePreferencesCard extends StatelessWidget {
           ),
           const Divider(height: 10),
           RdText(l.rdWorkspaceVoiceSection, size: 10.5, weight: FontWeight.w700, color: context.rd.muted),
+          TextButton(
+            key: const ValueKey('me-manage-projects'),
+            onPressed: () => context.push('/settings/projects'),
+            style: TextButton.styleFrom(
+              foregroundColor: context.rd.text,
+              alignment: AlignmentDirectional.centerStart,
+              minimumSize: const Size(44, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            child: Row(
+              spacing: 12,
+              children: [
+                const RdIcon('file', size: 20),
+                Expanded(child: RdText(l.projectsTitle)),
+                RdText(l.rdManage, size: 12, color: context.rd.muted),
+                RdIcon('chev', size: 16, color: context.rd.muted),
+              ],
+            ),
+          ),
           const LaptopSttSettingsRow(),
           if (showExport)
             TextButton(

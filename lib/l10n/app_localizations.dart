@@ -5719,6 +5719,36 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'وضع الموديل المحلي'**
   String get sttLocalModelMode;
+
+  /// No description provided for @authGoogleHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'بدون إدخال إيميل أو كلمة مرور'**
+  String get authGoogleHint;
+
+  /// No description provided for @apiSpamHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'راجع مجلد الرسائل غير المرغوب فيها إذا لم يصلك الكود.'**
+  String get apiSpamHint;
+
+  /// No description provided for @apiChangeEmail.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير الإيميل'**
+  String get apiChangeEmail;
+
+  /// No description provided for @rdManage.
+  ///
+  /// In ar, this message translates to:
+  /// **'إدارة'**
+  String get rdManage;
+
+  /// No description provided for @rdMapLegend.
+  ///
+  /// In ar, this message translates to:
+  /// **'خط متصل: رابط مباشر · نقطة: وسم'**
+  String get rdMapLegend;
 }
 
 class _AppLocalizationsDelegate

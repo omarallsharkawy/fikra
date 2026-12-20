@@ -350,8 +350,8 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
                                                 painter: _EdgesPainter(
                                                   widget.graph.edges,
                                                   _motion,
-                                                  context.rd.line,
-                                                  context.rd.lime,
+                                                  context.rd.edgeLine,
+                                                  context.rd.limeBright,
                                                   _selected,
                                                 ),
                                               ),
@@ -432,12 +432,19 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
         ),
         ),
         const SizedBox(height: 8),
-        if (tags.isNotEmpty)
-          SingleChildScrollView(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.only(top: 2, bottom: 12),
-            child: Row(spacing: 6, children: [for (final tag in tags.values) _Legend(tag)]),
+            child: Row(
+              spacing: 6,
+              children: [
+                RdText(context.l10n.rdMapLegend, size: 11.5, color: context.rd.muted),
+                for (final tag in tags.values) _Legend(tag),
+              ],
+            ),
           ),
+        ),
         if (selected != null)
           RdCard(
             child: Row(
@@ -492,7 +499,7 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
         ? context.rd.lime.withValues(alpha: context.rd.dark ? 0.22 : 0.14)
         : context.rd.surface.withValues(alpha: alpha);
     final borderColor = isSelected
-        ? context.rd.lime
+        ? context.rd.limeBright
         : (degree > 0 ? baseColor.withValues(alpha: alpha * 0.55) : context.rd.line.withValues(alpha: alpha));
     final textColor = context.rd.text.withValues(alpha: degree == 0 && !isSelected && !dimmed ? 0.88 : alpha);
     return Positioned(
@@ -549,7 +556,7 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
                               height: 8,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: (isSelected ? context.rd.lime : baseColor).withValues(alpha: alpha),
+                                color: (isSelected ? context.rd.limeBright : baseColor).withValues(alpha: alpha),
                               ),
                             ),
                             Flexible(

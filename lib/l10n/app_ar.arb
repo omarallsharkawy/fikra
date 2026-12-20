@@ -2298,5 +2298,10 @@
   "laptopSttLanCommand": "شغّل على اللاب: ./tools/local_stt_server/start.sh --lan",
   "sttEngineTitle": "محرك الصوت للنوتة دي",
   "sttCloudDesc": "بيستخدم API فِكرة السحابي (60 ثانية كحد أقصى، ويشتغل في أي مكان من غير اللاب).",
-  "sttLocalModelMode": "وضع الموديل المحلي"
+  "sttLocalModelMode": "وضع الموديل المحلي",
+  "authGoogleHint": "بدون إدخال إيميل أو كلمة مرور",
+  "apiSpamHint": "راجع مجلد الرسائل غير المرغوب فيها إذا لم يصلك الكود.",
+  "apiChangeEmail": "تغيير الإيميل",
+  "rdManage": "إدارة",
+  "rdMapLegend": "خط متصل: رابط مباشر · نقطة: وسم"
 }

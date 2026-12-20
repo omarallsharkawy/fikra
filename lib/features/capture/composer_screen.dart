@@ -689,12 +689,12 @@ class _ComposerToolStrip extends StatelessWidget {
             return MediaQuery.textScalerOf(context).scale(13) > 18 || constraints.maxWidth < 288
                 ? Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [...tools, count])
                 : Row(
-                    spacing: 8,
+                    spacing: 5,
                     children: [
                       Expanded(
                         child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
-                          child: Row(spacing: 8, children: tools),
+                          child: Row(spacing: 5, children: tools),
                         ),
                       ),
                       count,
@@ -795,13 +795,17 @@ class _CaptureTool extends StatelessWidget {
       disabledForegroundColor: context.rd.muted,
       backgroundColor: context.rd.surface2,
       minimumSize: const Size(44, 44),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(99),
         side: BorderSide(color: context.rd.line),
       ),
     ),
-    child: Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [RdIcon(icon), RdText(label, size: 13, lines: 1)]),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 4,
+      children: [RdIcon(icon, size: 16), RdText(label, size: 12.5, lines: 1)],
+    ),
   );
 }
 

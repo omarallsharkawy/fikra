@@ -378,7 +378,9 @@ class _NotesSearchControls extends StatelessWidget {
                     if (tab == _NotesTab.all) onTagSelected(null);
                   },
                   child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
                     decoration: BoxDecoration(
                       border: Border(
                         bottom: BorderSide(

@@ -35,9 +35,24 @@ class LaptopSttSettingsRow extends ConsumerWidget {
       child: Row(
         spacing: 12,
         children: [
-          Icon(Icons.graphic_eq, size: 22, color: settings.enabled ? context.rd.purple : context.rd.text),
-          Expanded(child: RdText(context.l10n.laptopSttTitle)),
-          RdText(settings.enabled ? 'On' : 'Off', size: 12, color: settings.enabled ? context.rd.purple : context.rd.muted),
+          Icon(Icons.graphic_eq, size: 22, color: settings.enabled ? context.rd.lime : context.rd.text),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                RdText(context.l10n.laptopSttTitle),
+                RdText(
+                  settings.isLan ? 'Wi-Fi LAN · Cohere live + 2B' : 'USB adb · Cohere live + 2B',
+                  size: 11.5,
+                  color: context.rd.muted,
+                  lines: 1,
+                ),
+              ],
+            ),
+          ),
+          RdChip(settings.enabled ? 'On' : 'Off', small: true, selected: settings.enabled),
+          RdIcon('chev', size: 16, color: context.rd.muted),
         ],
       ),
     );
@@ -60,6 +75,7 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
   bool _statusOk = false;
   List<String> _readyBadges = const [];
   static const _adbReverseCmd = 'adb reverse tcp:8765 tcp:8765';
+  static const _lanStartCmd = './tools/local_stt_server/start.sh --lan';
   static const _defaultLanHint = 'http://192.168.1.4:8765';
 
   Future<void> _copyAdbCommand() async {
@@ -70,6 +86,20 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
       ..showSnackBar(
         const SnackBar(
           content: Text('Copied: adb reverse tcp:8765 tcp:8765'),
+          behavior: SnackBarBehavior.floating,
+          duration: Duration(seconds: 3),
+        ),
+      );
+  }
+
+  Future<void> _copyLanCommand() async {
+    await Clipboard.setData(const ClipboardData(text: _lanStartCmd));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Copied: ./tools/local_stt_server/start.sh --lan'),
           behavior: SnackBarBehavior.floating,
           duration: Duration(seconds: 3),
         ),
@@ -232,11 +262,11 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
               label: const RdText(_adbReverseCmd, size: 12, direction: TextDirection.ltr),
             )
           else
-            RdText(
-              context.l10n.laptopSttLanCommand,
-              size: 11.5,
-              color: context.rd.muted,
-              direction: TextDirection.ltr,
+            TextButton.icon(
+              key: const ValueKey('laptop-stt-copy-lan'),
+              onPressed: _copyLanCommand,
+              icon: const Icon(Icons.wifi_rounded, size: 16),
+              label: RdText(context.l10n.laptopSttLanCommand, size: 11.5, direction: TextDirection.ltr),
             ),
         ],
       ],

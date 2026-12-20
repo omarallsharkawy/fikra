@@ -57,25 +57,31 @@ class RdText extends StatelessWidget {
 }
 
 class RdLogo extends StatelessWidget {
-  const RdLogo({super.key});
+  const RdLogo({super.key, this.size = 34});
+  final double size;
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: context.rd.line),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(9),
-        child: Image.asset(
-          context.rd.dark ? 'assets/icons/fikrah-icon-dark-mode.png' : 'assets/icons/fikrah-icon-light-mode.png',
-          width: 34,
-          height: 34,
-          fit: BoxFit.cover,
+  Widget build(BuildContext context) {
+    final c = context.rd;
+    return ExcludeSemantics(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: c.dark ? const Color(0x29f3f0e8) : c.line,
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(9),
+          child: Image.asset(
+            c.dark ? 'assets/icons/fikrah-icon-dark-mode.png' : 'assets/icons/fikrah-icon-light-mode.png',
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class RdIcon extends StatelessWidget {
@@ -261,7 +267,7 @@ class RdButton extends StatelessWidget {
         ? c.redSoft
         : primary
         ? c.lime
-        : Colors.transparent;
+        : (c.dark ? c.surface2 : c.surface);
     final fg = !enabled
         ? c.muted
         : danger
@@ -282,7 +288,7 @@ class RdButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
-            side: !primary && !danger && enabled ? BorderSide(color: c.line) : BorderSide.none,
+            side: !primary && !danger && enabled ? BorderSide(color: c.googleBorder) : BorderSide.none,
           ),
         ),
         child: Row(

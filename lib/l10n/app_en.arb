@@ -2262,5 +2262,10 @@
   "laptopSttLanCommand": "Start on laptop: ./tools/local_stt_server/start.sh --lan",
   "sttEngineTitle": "Speech engine for this note",
   "sttCloudDesc": "Uses the FIKRAH Cloud API (60s clip max, works anywhere without your laptop).",
-  "sttLocalModelMode": "Local model mode"
+  "sttLocalModelMode": "Local model mode",
+  "authGoogleHint": "No email or password required",
+  "apiSpamHint": "Check Spam or Junk if it doesn't arrive.",
+  "apiChangeEmail": "Change email",
+  "rdManage": "Manage",
+  "rdMapLegend": "Solid: direct link · Dot: tag"
 }

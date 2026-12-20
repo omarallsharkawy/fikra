@@ -105,6 +105,8 @@ void main() {
       await tapVisible(tester, find.text(l.rdSys));
       expect(settings.theme, AppTheme.system);
       expect(Theme.of(tester.element(find.text(l.rdTheme))).brightness, Brightness.dark);
+      await tester.drag(find.byType(ListView).last, const Offset(0, 220));
+      await tester.pumpAndSettle();
       await tapVisible(tester, find.text('English'));
       l = tester.element(find.byType(Scaffold).first).l10n;
       expect(l.localeName, 'en');

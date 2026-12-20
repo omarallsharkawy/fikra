@@ -89,7 +89,22 @@ class _ProductAccountScreenState extends State<ProductAccountScreen> {
 
       final body = <Widget>[
         if (notice != null) Semantics(liveRegion: true, child: RdText(notice, size: 13, color: context.rd.muted)),
-        if (s.stage == SessionStage.expired) RdText(l.productYourSessionExpiredSignInAgain, color: context.rd.muted),
+        if (s.stage == SessionStage.expired)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: context.rd.purpleSoft,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: context.rd.purple.withValues(alpha: 0.45)),
+            ),
+            child: Row(
+              spacing: 8,
+              children: [
+                Icon(Icons.info_outline, size: 18, color: context.rd.purple),
+                Expanded(child: RdText(l.productYourSessionExpiredSignInAgain, size: 13.5, color: context.rd.text)),
+              ],
+            ),
+          ),
         if (s.needsGoogleName)
           _GoogleNameStep(
             name: _name,
@@ -332,6 +347,7 @@ class _AuthWelcomeStep extends StatelessWidget {
             loading: session.googleActive,
             onPressed: enabled ? onGoogle : null,
           ),
+          RdText(l.authGoogleHint, size: 12, color: context.rd.muted, align: TextAlign.center),
         ],
         if (session.failure != null) ProductAuthFeedback(session.failure!),
       ],
@@ -472,7 +488,15 @@ class _AuthFormStep extends StatelessWidget {
               loading: s.busy,
               onPressed: enabled && validCode ? onVerify : null,
             ),
-            _AuthLink(l.apiResendCode, onPressed: enabled ? s.resend : null),
+            RdText(l.apiSpamHint, size: 12.5, color: context.rd.muted, align: TextAlign.center),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              children: [
+                _AuthLink(l.apiResendCode, onPressed: enabled ? s.resend : null),
+                _AuthLink(l.apiChangeEmail, onPressed: enabled ? onBackToSignIn : null),
+              ],
+            ),
           ] else if (recovery) ...[
             if (sent) ...[
               RdText(l.apiRecoveryAcknowledgment, color: context.rd.muted),
@@ -509,6 +533,7 @@ class _AuthFormStep extends StatelessWidget {
                 loading: s.googleActive,
                 onPressed: enabled ? onGoogle : null,
               ),
+              RdText(l.authGoogleHint, size: 12, color: context.rd.muted, align: TextAlign.center),
             ],
             if (register) RdText(l.rdTerms, size: 12.5, color: context.rd.muted, align: TextAlign.center),
             _AuthLink(register ? l.rdAh : l.rdNw, onPressed: enabled ? onToggleMode : null),

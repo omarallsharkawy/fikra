@@ -3436,4 +3436,20 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get sttLocalModelMode => 'وضع الموديل المحلي';
+
+  @override
+  String get authGoogleHint => 'بدون إدخال إيميل أو كلمة مرور';
+
+  @override
+  String get apiSpamHint =>
+      'راجع مجلد الرسائل غير المرغوب فيها إذا لم يصلك الكود.';
+
+  @override
+  String get apiChangeEmail => 'تغيير الإيميل';
+
+  @override
+  String get rdManage => 'إدارة';
+
+  @override
+  String get rdMapLegend => 'خط متصل: رابط مباشر · نقطة: وسم';
 }

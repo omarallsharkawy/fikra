@@ -5,17 +5,20 @@ import 'package:flutter/material.dart';
 class RdColors extends ThemeExtension<RdColors> {
   const RdColors(this.dark);
   final bool dark;
-  Color get page => Color(dark ? 0xff0e0d0b : 0xffefece5);
-  Color get bg => Color(dark ? 0xff141311 : 0xfff7f5f0);
-  Color get surface => Color(dark ? 0xff1d1b18 : 0xffffffff);
-  Color get surface2 => Color(dark ? 0xff24211d : 0xffefece4);
+  Color get page => Color(dark ? 0xff100f0d : 0xffefece5);
+  Color get bg => Color(dark ? 0xff171513 : 0xfff7f5f0);
+  Color get surface => Color(dark ? 0xff1f1d1a : 0xffffffff);
+  Color get surface2 => Color(dark ? 0xff26231e : 0xffefece4);
   Color get text => Color(dark ? 0xfff3f0e8 : 0xff1a1916);
-  Color get muted => Color(dark ? 0xffa7a094 : 0xff5f5a51);
-  Color get line => Color(dark ? 0xff2d2a25 : 0xffe7e3da);
-  // Primary olive accent (WCAG AA: #FFFFFF on #4E7A1E = 5.07:1; #141311 on #88B84E = 8.4:1).
+  Color get muted => Color(dark ? 0xff9e978b : 0xff5f5a51);
+  Color get line => Color(dark ? 0xff3d3932 : 0xffe6e0d4);
+  Color get edgeLine => Color(dark ? 0xff565047 : 0xffcdc6b8);
+  Color get googleBorder => Color(dark ? 0xff4a453d : 0xffd5cfc3);
+  // Primary olive accent (WCAG AA: #FFFFFF on #4E7A1E = 5.07:1; #171513 on #88B84E = 8.2:1).
   Color get lime => Color(dark ? 0xff88b84e : 0xff4e7a1e);
-  Color get onLime => Color(dark ? 0xff141311 : 0xffffffff);
-  // Warm amber AI / voice accent (#9A5612 on #FFFFFF = 5.3:1; #D9944A on #1D1B18 = 6.6:1).
+  Color get limeBright => Color(dark ? 0xffa8d84e : 0xff4e7a1e);
+  Color get onLime => Color(dark ? 0xff171513 : 0xffffffff);
+  // Warm amber AI / voice accent (#9A5612 on #FFFFFF = 5.3:1; #D9944A on #1F1D1A = 6.4:1).
   Color get purple => Color(dark ? 0xffd9944a : 0xff9a5612);
   Color get purpleSoft => Color(dark ? 0x26d9944a : 0x1a9a5612);
   Color get blue => Color(dark ? 0xff7aaad6 : 0xff2b5b84);
@@ -41,9 +44,9 @@ abstract final class RdTokens {
   static const buttonHeight = 48.0, fieldHeight = 52.0, hitTarget = 44.0;
   static const sheetMotion = Duration(milliseconds: 200);
   static const undoWindow = Duration(seconds: 5);
-  // Use Inter for Latin and IBM Plex Sans Arabic for Arabic glyphs.
+  // Use Inter for Latin and Noto Sans Arabic (+ IBM Plex fallback) for Arabic glyphs.
   static const family = 'Inter';
-  static const fallbacks = ['IBMPlexSansArabic', 'Noto Color Emoji'];
+  static const fallbacks = ['NotoSansArabic', 'IBMPlexSansArabic', 'Noto Color Emoji'];
   static TextStyle style(
     BuildContext c, {
     double size = 15,
