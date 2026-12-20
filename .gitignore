@@ -12,3 +12,10 @@ key.properties
 .flutter-plugins-dependencies
 *.iml
 test/**/failures/
+# Local laptop STT server artifacts (never commit binaries, venvs, models, or temp audio)
+tools/local_stt_server/.venv/
+tools/local_stt_server/models/
+tools/local_stt_server/tmp/
+tools/local_stt_server/.lan_token
+tools/local_stt_server/**/__pycache__/
+*.pyc

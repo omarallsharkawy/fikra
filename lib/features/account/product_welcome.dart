@@ -25,11 +25,21 @@ class ProductWelcome extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const _WelcomeSteps(),
-      const SizedBox(height: 22),
-      Semantics(header: true, child: RdText(context.l10n.rdTagl, size: 28, height: 1.3, weight: FontWeight.w700)),
-      const SizedBox(height: 14),
-      RdText(context.l10n.rdTag1, color: context.rd.muted),
-      const SizedBox(height: 34),
+      const SizedBox(height: 24),
+      Semantics(
+        header: true,
+        child: RdText(
+          context.l10n.rdTagl,
+          size: 31,
+          height: 1.2,
+          weight: FontWeight.w600,
+          serif: true,
+          align: TextAlign.center,
+        ),
+      ),
+      const SizedBox(height: 10),
+      RdText(context.l10n.rdTag1, size: 15, color: context.rd.muted, align: TextAlign.center),
+      const SizedBox(height: 28),
       RdButton(context.l10n.rdGs, key: const ValueKey('auth-start-signup'), onPressed: onSignup),
       const SizedBox(height: 10),
       RdButton(context.l10n.rdHave, key: const ValueKey('auth-start-login'), primary: false, onPressed: onLogin),
@@ -102,39 +112,86 @@ class _WelcomeStepsState extends State<_WelcomeSteps> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.rd;
     final labels = [context.l10n.rdWr, context.l10n.rdLk, context.l10n.rdAs];
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 8,
-        children: [
+    final icons = ['file', 'wave', 'spark'];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
         for (var i = 0; i < 3; i++)
-          Expanded(
-            child: AnimatedContainer(
-              duration: _animate != true ? Duration.zero : const Duration(milliseconds: 120),
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
-              decoration: BoxDecoration(
-                color: _active == i ? context.rd.lime : context.rd.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: context.rd.line),
+          AnimatedContainer(
+            duration: _animate != true ? Duration.zero : const Duration(milliseconds: 220),
+            margin: EdgeInsetsDirectional.only(
+              start: i == 1 ? 26 : (i == 2 ? 12 : 0),
+              end: i == 0 ? 26 : (i == 2 ? 12 : 0),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: c.dark ? c.surface2 : c.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: _active == i ? (c.dark ? c.limeBright : c.lime) : c.line,
+                width: _active == i ? 1.5 : 1,
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  RdIcon(['file', 'map', 'ask'][i], color: _active == i ? context.rd.onLime : context.rd.text),
-                  const SizedBox(height: 11.87),
-                  RdText(
-                    labels[i],
-                    weight: FontWeight.w600,
-                    align: TextAlign.center,
-                    color: _active == i ? context.rd.onLime : context.rd.text,
+              boxShadow: c.dark
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.04),
+                        offset: const Offset(0, 6),
+                        blurRadius: 16,
+                      ),
+                    ],
+            ),
+            child: Row(
+              spacing: 10,
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _active == i
+                        ? (c.dark ? c.limeBright : c.lime).withValues(alpha: 0.16)
+                        : (i == 2 ? c.purpleSoft : c.surface2),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                ],
-              ),
+                  child: RdIcon(
+                    icons[i],
+                    size: 18,
+                    color: _active == i ? (c.dark ? c.limeBright : c.lime) : (i == 2 ? c.purple : c.muted),
+                  ),
+                ),
+                Expanded(
+                  child: RdText(
+                    labels[i],
+                    size: 14.5,
+                    weight: FontWeight.w600,
+                    serif: i == 0,
+                    color: c.text,
+                  ),
+                ),
+                if (i == 1)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 2.5,
+                    children: [
+                      for (final h in const [6.0, 14.0, 9.0, 17.0, 11.0, 7.0])
+                        Container(
+                          width: 2.5,
+                          height: h,
+                          decoration: BoxDecoration(
+                            color: (_active == i ? (c.dark ? c.limeBright : c.lime) : c.muted).withValues(alpha: 0.85),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
             ),
           ),
       ],
-      ),
     );
   }
 }

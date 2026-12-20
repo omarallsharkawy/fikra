@@ -64,8 +64,8 @@ class SmartText extends StatelessWidget {
     final value = isolateMixedText(raw, dir);
     final baseStyle = style ?? DefaultTextStyle.of(context).style;
     final resolved = baseStyle.copyWith(
-      fontFamily: 'Inter',
-      fontFamilyFallback: const ['IBMPlexSansArabic', 'Noto Color Emoji'],
+      fontFamily: style?.fontFamily ?? baseStyle.fontFamily ?? 'Inter',
+      fontFamilyFallback: style?.fontFamilyFallback ?? baseStyle.fontFamilyFallback ?? const ['NotoSansArabic', 'IBMPlexSansArabic', 'Noto Color Emoji'],
       height: style?.height ?? 1.6,
       letterSpacing: style?.letterSpacing ?? 0,
     );

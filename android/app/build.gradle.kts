@@ -134,3 +134,25 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// Flutter 3.50's PluginHandler copies app buildTypes onto library plugins via initWith(),
+// which erroneously propagates profile.applicationIdSuffix (".stress") to library modules.
+// Pre-creating `profile` on library plugins keeps the suffix strictly on :app.
+rootProject.subprojects.forEach { subproject ->
+    if (subproject.path != project.path) {
+        subproject.pluginManager.withPlugin("com.android.library") {
+            val libraryAndroid =
+                subproject.extensions.findByName("android") as? com.android.build.gradle.LibraryExtension
+                    ?: return@withPlugin
+            val buildTypes = libraryAndroid.buildTypes
+            if (buildTypes.findByName("profile") == null) {
+                buildTypes.create("profile") {
+                    buildTypes.findByName("debug")?.let { initWith(it) }
+                    matchingFallbacks.clear()
+                    matchingFallbacks.addAll(listOf("debug", "release"))
+                }
+            }
+        }
+    }
+}
+

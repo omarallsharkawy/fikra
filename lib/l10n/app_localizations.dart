@@ -62,7 +62,8 @@ import 'app_localizations_en.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -70,7 +71,8 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -82,15 +84,19 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[Locale('ar'), Locale('en')];
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('ar'),
+    Locale('en'),
+  ];
 
   /// Proper app name; retain the approved brand spelling.
   ///
@@ -5039,7 +5045,7 @@ abstract class AppLocalizations {
   /// No description provided for @rdLinks.
   ///
   /// In ar, this message translates to:
-  /// **'{count} نوتات · {links} روابط'**
+  /// **'{count, plural, =1{نوتة واحدة} other{{count} نوتات}} · {links, plural, =1{رابط واحد} other{{links} روابط}}'**
   String rdLinks(int count, int links);
 
   /// No description provided for @rdOpen.
@@ -5581,9 +5587,334 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تسجيل الدخول بـ Google غير متاح حاليًا. حاول مرة أخرى.'**
   String get googleServiceError;
+
+  /// No description provided for @googleConfigError.
+  ///
+  /// In ar, this message translates to:
+  /// **'توقيع النسخة دي غير مصرح له بتسجيل الدخول بـ Google. استخدم نسخة Release الموقعة (com.fikra.app) أو سجّل بصمة SHA-1 للنسخة الحالية.'**
+  String get googleConfigError;
+
+  /// No description provided for @laptopSttTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'التفريغ المحلي (اللاب)'**
+  String get laptopSttTitle;
+
+  /// No description provided for @laptopSttSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'بث لحظي عربي وإنجليزي عبر USB adb reverse أو شبكة Wi-Fi (Cohere 2 Nano + تحسين بـ Cohere Arabic 2B).'**
+  String get laptopSttSubtitle;
+
+  /// No description provided for @rdPinnedTab.
+  ///
+  /// In ar, this message translates to:
+  /// **'مثبتة'**
+  String get rdPinnedTab;
+
+  /// No description provided for @rdIdeasTab.
+  ///
+  /// In ar, this message translates to:
+  /// **'أفكار'**
+  String get rdIdeasTab;
+
+  /// No description provided for @rdClearDraft.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح المسودة؟'**
+  String get rdClearDraft;
+
+  /// No description provided for @rdClearDraftBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'هيمسح العنوان ومحتوى النوتة الحالية، وتقدر تعمل تراجع بعدها مباشرة.'**
+  String get rdClearDraftBody;
+
+  /// No description provided for @rdClearAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح'**
+  String get rdClearAction;
+
+  /// No description provided for @rdStartOver.
+  ///
+  /// In ar, this message translates to:
+  /// **'البدء من جديد'**
+  String get rdStartOver;
+
+  /// No description provided for @rdPreferencesSection.
+  ///
+  /// In ar, this message translates to:
+  /// **'التفضيلات'**
+  String get rdPreferencesSection;
+
+  /// No description provided for @rdWorkspaceVoiceSection.
+  ///
+  /// In ar, this message translates to:
+  /// **'مساحة العمل والصوت'**
+  String get rdWorkspaceVoiceSection;
+
+  /// No description provided for @rdAccountSection.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحساب'**
+  String get rdAccountSection;
+
+  /// No description provided for @rdLinkedNodes.
+  ///
+  /// In ar, this message translates to:
+  /// **'مرتبطة'**
+  String get rdLinkedNodes;
+
+  /// No description provided for @rdUnlinkedNodes.
+  ///
+  /// In ar, this message translates to:
+  /// **'غير مرتبطة'**
+  String get rdUnlinkedNodes;
+
+  /// No description provided for @rdWriteRelatedNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب نوتة مرتبطة'**
+  String get rdWriteRelatedNote;
+
+  /// No description provided for @rdCopyAnswer.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسخ الإجابة'**
+  String get rdCopyAnswer;
+
+  /// No description provided for @rdSynced.
+  ///
+  /// In ar, this message translates to:
+  /// **'متزامن'**
+  String get rdSynced;
+
+  /// No description provided for @rdBrandWordmark.
+  ///
+  /// In ar, this message translates to:
+  /// **'فِكرة'**
+  String get rdBrandWordmark;
+
+  /// No description provided for @laptopSttLanCommand.
+  ///
+  /// In ar, this message translates to:
+  /// **'شغّل على اللاب: ./tools/local_stt_server/start.sh --lan'**
+  String get laptopSttLanCommand;
+
+  /// No description provided for @sttEngineTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'محرك الصوت للنوتة دي'**
+  String get sttEngineTitle;
+
+  /// No description provided for @sttCloudDesc.
+  ///
+  /// In ar, this message translates to:
+  /// **'بيستخدم API فِكرة السحابي (60 ثانية كحد أقصى، ويشتغل في أي مكان من غير اللاب).'**
+  String get sttCloudDesc;
+
+  /// No description provided for @sttLocalModelMode.
+  ///
+  /// In ar, this message translates to:
+  /// **'وضع الموديل المحلي'**
+  String get sttLocalModelMode;
+
+  /// No description provided for @authGoogleHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'بدون إدخال إيميل أو كلمة مرور'**
+  String get authGoogleHint;
+
+  /// No description provided for @apiSpamHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'راجع مجلد الرسائل غير المرغوب فيها إذا لم يصلك الكود.'**
+  String get apiSpamHint;
+
+  /// No description provided for @apiChangeEmail.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير الإيميل'**
+  String get apiChangeEmail;
+
+  /// No description provided for @rdManage.
+  ///
+  /// In ar, this message translates to:
+  /// **'إدارة'**
+  String get rdManage;
+
+  /// No description provided for @rdMapLegend.
+  ///
+  /// In ar, this message translates to:
+  /// **'خط متصل: رابط مباشر · نقطة: وسم'**
+  String get rdMapLegend;
+
+  /// No description provided for @rdNoLinksHeading.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد نوتات مرتبطة بعد'**
+  String get rdNoLinksHeading;
+
+  /// No description provided for @rdStat1Single.
+  ///
+  /// In ar, this message translates to:
+  /// **'نوتة'**
+  String get rdStat1Single;
+
+  /// No description provided for @rdStat2Single.
+  ///
+  /// In ar, this message translates to:
+  /// **'رابط'**
+  String get rdStat2Single;
+
+  /// No description provided for @rdEdit.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل'**
+  String get rdEdit;
+
+  /// No description provided for @rdAboutFikrah.
+  ///
+  /// In ar, this message translates to:
+  /// **'عن فِكرة'**
+  String get rdAboutFikrah;
+
+  /// No description provided for @rdVersionLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإصدار 1.2 · Warm Editorial'**
+  String get rdVersionLabel;
+
+  /// No description provided for @rdDefaultSpace.
+  ///
+  /// In ar, this message translates to:
+  /// **'افتراضي'**
+  String get rdDefaultSpace;
+
+  /// No description provided for @rdImportNotes.
+  ///
+  /// In ar, this message translates to:
+  /// **'استيراد نوتاتك'**
+  String get rdImportNotes;
+
+  /// No description provided for @rdDataBackupSection.
+  ///
+  /// In ar, this message translates to:
+  /// **'البيانات والنسخ الاحتياطي'**
+  String get rdDataBackupSection;
+
+  /// No description provided for @rdLangSub.
+  ///
+  /// In ar, this message translates to:
+  /// **'لغة الواجهة واتجاه النص'**
+  String get rdLangSub;
+
+  /// No description provided for @rdThemeSub.
+  ///
+  /// In ar, this message translates to:
+  /// **'فاتح أو داكن أو حسب الجهاز'**
+  String get rdThemeSub;
+
+  /// No description provided for @rdProjectsSub.
+  ///
+  /// In ar, this message translates to:
+  /// **'إدارة المساحات والتبديل بينها'**
+  String get rdProjectsSub;
+
+  /// No description provided for @rdExportSub.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ نوتات المشروع كملف JSON'**
+  String get rdExportSub;
+
+  /// No description provided for @rdImportSub.
+  ///
+  /// In ar, this message translates to:
+  /// **'استرجاع النوتات من نسخة JSON'**
+  String get rdImportSub;
+
+  /// No description provided for @rdImportedCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم استيراد {count} ملاحظة'**
+  String rdImportedCount(int count);
+
+  /// No description provided for @rdImportEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد ملاحظات جديدة للاستيراد'**
+  String get rdImportEmpty;
+
+  /// No description provided for @rdImportInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملف النسخة الاحتياطية غير صالح'**
+  String get rdImportInvalid;
+
+  /// No description provided for @rdAudio.
+  ///
+  /// In ar, this message translates to:
+  /// **'صوت'**
+  String get rdAudio;
+
+  /// No description provided for @rdRecordClip.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل'**
+  String get rdRecordClip;
+
+  /// No description provided for @rdSaveClip.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ الصوت'**
+  String get rdSaveClip;
+
+  /// No description provided for @rdVoiceNotePlaceholder.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملاحظة صوتية — افتحها للاستماع أو التفريغ.'**
+  String get rdVoiceNotePlaceholder;
+
+  /// No description provided for @rdAudioRecordings.
+  ///
+  /// In ar, this message translates to:
+  /// **'التسجيلات الصوتية'**
+  String get rdAudioRecordings;
+
+  /// No description provided for @rdTranscribed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم التفريغ'**
+  String get rdTranscribed;
+
+  /// No description provided for @rdTranscriptAdded.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمت إضافة التفريغ للملاحظة'**
+  String get rdTranscriptAdded;
+
+  /// No description provided for @rdAddAudio.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة صوت'**
+  String get rdAddAudio;
+
+  /// No description provided for @rdRecordVoiceMemo.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل مقطع صوتي'**
+  String get rdRecordVoiceMemo;
+
+  /// No description provided for @rdImportAudioFile.
+  ///
+  /// In ar, this message translates to:
+  /// **'استيراد ملف صوتي'**
+  String get rdImportAudioFile;
 }
 
-class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -5592,7 +5923,8 @@ class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> 
   }
 
   @override
-  bool isSupported(Locale locale) => <String>['ar', 'en'].contains(locale.languageCode);
+  bool isSupported(Locale locale) =>
+      <String>['ar', 'en'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;

@@ -62,11 +62,10 @@ class _RdSearchState extends State<RdSearch> {
   @override
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.only(bottom: 10),
-    padding: EdgeInsetsDirectional.only(start: 12, end: _hasText ? 2 : 12),
+    padding: EdgeInsetsDirectional.only(start: 14, end: _hasText ? 2 : 14),
     decoration: BoxDecoration(
-      color: context.rd.surface,
-      border: Border.all(color: context.rd.line),
-      borderRadius: BorderRadius.circular(14),
+      color: context.rd.surface2,
+      borderRadius: BorderRadius.circular(12),
     ),
     child: Row(
       spacing: 8,

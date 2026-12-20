@@ -39,21 +39,25 @@ class ProductAuthLayout extends StatelessWidget {
                 padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 10),
                 child: Row(
                   children: [
-                    Visibility(
-                      visible: !welcome,
-                      maintainSize: true,
-                      maintainAnimation: true,
-                      maintainState: true,
-                      child: RdIconButton(
+                    if (welcome) ...[
+                      const RdLogo(size: 32),
+                      const SizedBox(width: 10),
+                      RdText(
+                        context.l10n.rdBrandWordmark,
+                        size: 16,
+                        weight: FontWeight.w700,
+                        letterSpacing: 1.2,
+                      ),
+                    ] else
+                      RdIconButton(
                         'back',
                         key: const ValueKey('auth-back'),
                         label: context.l10n.rdBack,
                         onPressed: onBack,
                         flip: true,
                       ),
-                    ),
                     const Spacer(),
-                    const RdLogo(),
+                    if (!welcome) const RdLogo(size: 32),
                   ],
                 ),
               ),
@@ -61,28 +65,18 @@ class ProductAuthLayout extends StatelessWidget {
                 child: SingleChildScrollView(
                   key: const ValueKey('auth-scroll'),
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 16, 16),
+                  padding: const EdgeInsetsDirectional.fromSTEB(18, 8, 18, 20),
                   child: AutofillGroup(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: 14,
                       children: [
                         if (!welcome) ...[
-                          Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Container(
-                              width: 56,
-                              height: 56,
-                              decoration: BoxDecoration(
-                                color: context.rd.purpleSoft,
-                                borderRadius: BorderRadius.circular(18),
-                              ),
-                              alignment: Alignment.center,
-                              child: RdIcon(icon, color: context.rd.purple),
-                            ),
+                          Semantics(
+                            header: true,
+                            child: RdText(title, size: 28, height: 1.25, weight: FontWeight.w600, serif: true),
                           ),
-                          Semantics(header: true, child: RdText(title, size: 26, weight: FontWeight.w700)),
-                          if (subtitle != null) RdText(subtitle!, color: context.rd.muted),
+                          if (subtitle != null) RdText(subtitle!, size: 14.5, color: context.rd.muted),
                         ],
                         ...children,
                         if (ProductEnvironment.previewOf(context)) DevelopmentBanner(details: previewDetails),

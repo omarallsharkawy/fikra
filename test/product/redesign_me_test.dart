@@ -105,10 +105,14 @@ void main() {
       await tapVisible(tester, find.text(l.rdSys));
       expect(settings.theme, AppTheme.system);
       expect(Theme.of(tester.element(find.text(l.rdTheme))).brightness, Brightness.dark);
+      await tester.drag(find.byType(ListView).last, const Offset(0, 220));
+      await tester.pumpAndSettle();
       await tapVisible(tester, find.text('English'));
       l = tester.element(find.byType(Scaffold).first).l10n;
       expect(l.localeName, 'en');
       expect(r.profile.name, 'علاء');
+      await tester.drag(find.byType(ListView).last, const Offset(0, -320));
+      await tester.pumpAndSettle();
       await tapVisible(tester, find.text(l.rdExp));
       expect(sharing.exported!['scope'], 'selected_project');
       expect(sharing.exported!['project']['id'], r.workspace.selectedProjectId);
@@ -191,11 +195,10 @@ void main() {
         final meFinder = find.byType(ProductMeScreen);
         final rd = RdColors(mode == AppTheme.dark);
         final initialText = tester.widget<RdText>(
-          find.descendant(of: meFinder, matching: find.byWidgetPredicate((w) => w is RdText && w.text == r.profile.initial && w.size == 28)),
+          find.descendant(of: meFinder, matching: find.byWidgetPredicate((w) => w is RdText && w.text == r.profile.initial && w.size == 20)),
         );
-        final expectedColor = mode == AppTheme.dark ? rd.bg : Colors.white;
-        expect(initialText.color, expectedColor);
-        expect(_wcagContrast(initialText.color!, rd.purple), greaterThanOrEqualTo(4.5));
+        expect(initialText.color, rd.onLime);
+        expect(_wcagContrast(initialText.color!, rd.lime), greaterThanOrEqualTo(4.5));
 
         final l = tester.element(meFinder).l10n;
         final headerNode = tester.getSemantics(find.descendant(of: meFinder, matching: find.text(l.rdMe)));

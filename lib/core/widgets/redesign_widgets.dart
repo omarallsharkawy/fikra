@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../text_direction.dart';
@@ -25,6 +27,8 @@ class RdText extends StatelessWidget {
     this.direction,
     this.selectable = false,
     this.decoration,
+    this.serif = false,
+    this.letterSpacing,
   });
   final String text;
   final double size, height;
@@ -33,8 +37,9 @@ class RdText extends StatelessWidget {
   final int? lines;
   final TextAlign? align;
   final TextDirection? direction;
-  final bool selectable;
+  final bool selectable, serif;
   final TextDecoration? decoration;
+  final double? letterSpacing;
   @override
   Widget build(BuildContext context) {
     final style = RdTokens.style(
@@ -43,6 +48,8 @@ class RdText extends StatelessWidget {
       weight: weight,
       color: color,
       height: height,
+      serif: serif,
+      letterSpacing: letterSpacing,
     ).copyWith(decoration: decoration);
     return SmartText(
       text,
@@ -57,19 +64,31 @@ class RdText extends StatelessWidget {
 }
 
 class RdLogo extends StatelessWidget {
-  const RdLogo({super.key});
+  const RdLogo({super.key, this.size = 34});
+  final double size;
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: Image.asset(
-        context.rd.dark ? 'assets/icons/fikrah-icon-dark-mode.png' : 'assets/icons/fikrah-icon-light-mode.png',
-        width: 34,
-        height: 34,
-        fit: BoxFit.cover,
+  Widget build(BuildContext context) {
+    final c = context.rd;
+    return ExcludeSemantics(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: c.dark ? const Color(0x29f3f0e8) : c.line,
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(9),
+          child: Image.asset(
+            c.dark ? 'assets/icons/fikrah-icon-dark-mode.png' : 'assets/icons/fikrah-icon-light-mode.png',
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class RdIcon extends StatelessWidget {
@@ -150,6 +169,12 @@ class _IconPainter extends CustomPainter {
         line(12, 18, 12, 21);
       case 'file':
         path(const [Offset(6, 3), Offset(14, 3), Offset(18, 7), Offset(18, 21), Offset(6, 21)], close: true);
+      case 'wave':
+        line(4, 10, 4, 14);
+        line(8, 6, 8, 18);
+        line(12, 3, 12, 21);
+        line(16, 7, 16, 17);
+        line(20, 10, 20, 14);
       case 'tag':
         path(const [Offset(3, 12), Offset(3, 3), Offset(12, 3), Offset(21, 12), Offset(12, 21)], close: true);
       case 'x':
@@ -208,20 +233,39 @@ class _IconPainter extends CustomPainter {
 }
 
 class RdIconButton extends StatelessWidget {
-  const RdIconButton(this.icon, {super.key, required this.label, this.onPressed, this.color, this.flip = false});
+  const RdIconButton(
+    this.icon, {
+    super.key,
+    required this.label,
+    this.onPressed,
+    this.color,
+    this.flip = false,
+    this.circled = false,
+    this.filledBg,
+  });
   final String icon, label;
   final VoidCallback? onPressed;
-  final Color? color;
-  final bool flip;
+  final Color? color, filledBg;
+  final bool flip, circled;
   @override
-  Widget build(BuildContext context) => IconButton(
-    style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap, minimumSize: const Size(44, 44)),
-    tooltip: label,
-    onPressed: onPressed,
-    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-    padding: EdgeInsets.zero,
-    icon: RdIcon(icon, color: color, flip: flip),
-  );
+  Widget build(BuildContext context) {
+    final c = context.rd;
+    return IconButton(
+      style: IconButton.styleFrom(
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        minimumSize: const Size(44, 44),
+        backgroundColor: filledBg ?? (circled ? c.surface : null),
+        shape: circled || filledBg != null
+            ? CircleBorder(side: BorderSide(color: filledBg ?? c.line))
+            : RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      tooltip: label,
+      onPressed: onPressed,
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      padding: EdgeInsets.zero,
+      icon: RdIcon(icon, size: circled || filledBg != null ? 19 : 22, color: color, flip: flip),
+    );
+  }
 }
 
 class RdButton extends StatelessWidget {
@@ -249,7 +293,7 @@ class RdButton extends StatelessWidget {
         ? c.redSoft
         : primary
         ? c.lime
-        : Colors.transparent;
+        : (c.dark ? c.surface2 : c.surface);
     final fg = !enabled
         ? c.muted
         : danger
@@ -267,10 +311,10 @@ class RdButton extends StatelessWidget {
           disabledBackgroundColor: c.surface2,
           disabledForegroundColor: c.muted,
           minimumSize: const Size(44, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: !primary && !danger && enabled ? BorderSide(color: c.line) : BorderSide.none,
+            borderRadius: BorderRadius.circular(99),
+            side: !primary && !danger && enabled ? BorderSide(color: c.googleBorder) : BorderSide.none,
           ),
         ),
         child: Row(
@@ -354,28 +398,63 @@ class RdChip extends StatelessWidget {
   }
 }
 
-class RdCard extends StatelessWidget {
-  const RdCard({super.key, required this.child, this.onTap, this.ai = false, this.padding = 14, this.margin = 10});
+class RdCard extends StatefulWidget {
+  const RdCard({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.ai = false,
+    this.padding = 14,
+    this.margin = 10,
+    this.borderColor,
+    this.borderWidth = 1,
+  });
   final Widget child;
   final VoidCallback? onTap;
   final bool ai;
-  final double padding, margin;
+  final double padding, margin, borderWidth;
+  final Color? borderColor;
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: margin),
-    child: Material(
-      color: ai ? context.rd.purpleSoft : context.rd.surface,
+  State<RdCard> createState() => _RdCardState();
+}
+
+class _RdCardState extends State<RdCard> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final card = Material(
+      color: widget.ai ? context.rd.purpleSoft : context.rd.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: ai ? context.rd.purple : context.rd.line),
+        side: BorderSide(
+          color: widget.borderColor ?? (widget.ai ? context.rd.purple : context.rd.line),
+          width: widget.borderWidth,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onTap,
-        child: Padding(padding: EdgeInsets.all(padding + 1), child: child),
+        onTap: widget.onTap,
+        onTapDown: widget.onTap == null ? null : (_) => setState(() => _pressed = true),
+        onTapCancel: widget.onTap == null ? null : () => setState(() => _pressed = false),
+        onTapUp: widget.onTap == null ? null : (_) => setState(() => _pressed = false),
+        child: Padding(padding: EdgeInsets.all(widget.padding + 1), child: widget.child),
       ),
-    ),
-  );
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: widget.margin),
+      child: widget.onTap == null
+          ? card
+          : AnimatedScale(
+              scale: _pressed ? 0.985 : 1.0,
+              duration: reduced ? Duration.zero : const Duration(milliseconds: 110),
+              curve: Curves.easeOutCubic,
+              child: card,
+            ),
+    );
+  }
 }
 
 class RdPage extends StatelessWidget {
@@ -389,12 +468,16 @@ class RdPage extends StatelessWidget {
     this.body,
     this.back,
     this.controller,
+    this.physics,
+    this.showLogo = false,
   });
   final String title;
   final List<Widget> children;
   final Widget? header, trailing, footer, body;
   final VoidCallback? back;
   final ScrollController? controller;
+  final ScrollPhysics? physics;
+  final bool showLogo;
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: context.rd.bg,
@@ -402,23 +485,25 @@ class RdPage extends StatelessWidget {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             child:
                 header ??
                 Container(
-                  constraints: const BoxConstraints(minHeight: 60),
+                  constraints: const BoxConstraints(minHeight: 58),
                   padding: const EdgeInsets.only(top: 14, bottom: 10),
                   child: Row(
                     children: [
-                      if (back != null)
-                        RdIconButton('back', label: context.l10n.rdBack, onPressed: back, flip: true)
-                      else
-                        const RdLogo(),
-                      const SizedBox(width: 8),
+                      if (back != null) ...[
+                        RdIconButton('back', label: context.l10n.rdBack, onPressed: back, flip: true, circled: true),
+                        const SizedBox(width: 10),
+                      ] else if (showLogo) ...[
+                        const RdLogo(size: 32),
+                        const SizedBox(width: 10),
+                      ],
                       Expanded(
                         child: Semantics(
                           header: true,
-                          child: RdText(title, size: 22, weight: FontWeight.w600, lines: 1),
+                          child: RdText(title, size: 29, weight: FontWeight.w500, height: 1.2, serif: true, lines: 1),
                         ),
                       ),
                       ?trailing,
@@ -431,7 +516,8 @@ class RdPage extends StatelessWidget {
                 body ??
                 ListView(
                   controller: controller,
-                  padding: EdgeInsetsDirectional.fromSTEB(16, 0, 16, 16 + NavigationInset.of(context)),
+                  physics: physics,
+                  padding: EdgeInsetsDirectional.fromSTEB(20, 4, 20, 28 + NavigationInset.of(context)),
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   children: children,
                 ),
@@ -452,9 +538,41 @@ Future<T?> rdSheet<T>(BuildContext context, {required Widget child}) => showModa
   sheetAnimationStyle: AnimationStyle(
     duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : RdTokens.sheetMotion,
   ),
-  builder: (context) => Padding(
-    padding: EdgeInsetsDirectional.fromSTEB(16, 18, 16, 20 + MediaQuery.viewInsetsOf(context).bottom),
-    child: SingleChildScrollView(child: child),
+  builder: (context) => Material(
+    color: context.rd.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      side: BorderSide(color: context.rd.line),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        18,
+        10,
+        18,
+        22 + math.max(MediaQuery.viewInsetsOf(context).bottom, MediaQuery.viewPaddingOf(context).bottom),
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: context.rd.line,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+            child,
+          ],
+        ),
+      ),
+    ),
   ),
 );
 

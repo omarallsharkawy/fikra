@@ -46,7 +46,9 @@ void main() {
         await r.capture.start();
         await r.capture.stop();
         await tester.pumpAndSettle();
-        await tapVisible(tester, find.byKey(const ValueKey('transcribe-product-voice')));
+        final transcribeBtn = find.byKey(const ValueKey('transcribe-product-voice'));
+        await tester.dragUntilVisible(transcribeBtn, find.byType(ListView).first, const Offset(0, -160));
+        await tapVisible(tester, transcribeBtn);
         expect(r.workspace.draft.content, 'بداية الفكرة\n\nReviewed voice text');
         await tester.pump();
         await tester.pump();
@@ -95,6 +97,35 @@ void main() {
     expect(betaRect.left, greaterThan(alphaRect.right));
     expect(longRect.top, greaterThan(alphaRect.top), reason: 'overflowing tags should wrap to the next line');
     expect(longRect.width, lessThanOrEqualTo(264), reason: 'long tag should truncate within RdChip 240px LimitedBox');
+    expect(tester.takeException(), isNull);
+    await cleanup(tester);
+  });
+
+  testWidgets('Capture Start over clears draft with confirmation and keeps header Undo after hiding banner', (
+    tester,
+  ) async {
+    final r = await boot(tester, locale: const Locale('en'), size: const Size(360, 800));
+    await r.session.login('other@example.invalid', 'fixture-only');
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.byKey(const ValueKey('nav-add')));
+    final l = tester.element(find.byKey(const ValueKey('save-product-note'))).l10n;
+    final content = find.descendant(
+      of: find.byKey(ValueKey('capture-content-${r.workspace.selectedProjectId}')),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(content, 'Draft to clear and restore');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('composer-clear')), findsOneWidget);
+    await tapVisible(tester, find.byKey(const ValueKey('composer-clear')));
+    await tapVisible(tester, find.text(l.rdClearAction));
+    expect(r.workspace.draft.content, isEmpty);
+    expect(find.byKey(const ValueKey('composer-transcript-banner')), findsOneWidget);
+    await tapVisible(tester, find.byKey(const ValueKey('composer-transcript-hide')));
+    expect(find.byKey(const ValueKey('composer-transcript-banner')), findsNothing);
+    // Header Undo remains available even after hiding the bottom banner.
+    expect(find.byKey(const ValueKey('composer-undo')), findsOneWidget);
+    await tapVisible(tester, find.byKey(const ValueKey('composer-undo')));
+    expect(r.workspace.draft.content, 'Draft to clear and restore');
     expect(tester.takeException(), isNull);
     await cleanup(tester);
   });

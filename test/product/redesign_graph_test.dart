@@ -56,6 +56,16 @@ void main() {
       await right.up();
       await tester.pumpAndSettle();
       expect((tester.getCenter(node) - tester.getCenter(other)).distance, greaterThan(separation * 1.2));
+      final separation2 = (tester.getCenter(node) - tester.getCenter(other)).distance;
+      final dLeft = await tester.startGesture(origin + const Offset(60, 80), pointer: 3);
+      final dRight = await tester.startGesture(origin + const Offset(120, 140), pointer: 4);
+      await dLeft.moveBy(const Offset(-25, -35));
+      await dRight.moveBy(const Offset(25, 35));
+      await tester.pump();
+      await dLeft.up();
+      await dRight.up();
+      await tester.pumpAndSettle();
+      expect((tester.getCenter(node) - tester.getCenter(other)).distance, greaterThan(separation2 * 1.15));
       await tester.longPressAt(tester.getTopLeft(viewport) + const Offset(10, 10));
       await tester.pumpAndSettle();
       await tapVisible(tester, find.text(l.uiZoomOut));

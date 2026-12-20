@@ -28,7 +28,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get storageErrorTitle => 'فيه مشكلة في التخزين';
 
   @override
-  String get storageErrorBody => 'مقدرناش نقرا بياناتك دلوقتي. اتأكد إن فيه مساحة فاضية على الموبايل، وجرّب تاني.';
+  String get storageErrorBody =>
+      'مقدرناش نقرا بياناتك دلوقتي. اتأكد إن فيه مساحة فاضية على الموبايل، وجرّب تاني.';
 
   @override
   String get retry => 'جرّب تاني';
@@ -216,7 +217,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get titleOptionalHint => 'عنوان (اختياري)';
 
   @override
-  String get bodyHintWithFileLinks => 'اكتب كام سطر عن الملف عشان FIKRAH تربطه (اختياري)';
+  String get bodyHintWithFileLinks =>
+      'اكتب كام سطر عن الملف عشان FIKRAH تربطه (اختياري)';
 
   @override
   String get bodyHint => 'اكتب فكرتك هنا…';
@@ -255,10 +257,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get close => 'اقفل';
 
   @override
-  String get micBlockedBody => 'المايك مقفول لـ FIKRAH. افتح إعدادات التطبيق واسمح بالمايك.';
+  String get micBlockedBody =>
+      'المايك مقفول لـ FIKRAH. افتح إعدادات التطبيق واسمح بالمايك.';
 
   @override
-  String get micAskBody => 'عشان تسجّل فكرة بصوتك، اسمح لـ FIKRAH تستخدم المايك.';
+  String get micAskBody =>
+      'عشان تسجّل فكرة بصوتك، اسمح لـ FIKRAH تستخدم المايك.';
 
   @override
   String get openSettings => 'افتح الإعدادات';
@@ -279,7 +283,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get notesEmptyTitle => 'لسه مفيش ملاحظات';
 
   @override
-  String get notesEmptyBody => 'اكتب فكرة، أو سجّل صوت، أو ضيف PDF أو صور، وFIKRAH هترتّبها وتربطها لوحدها.';
+  String get notesEmptyBody =>
+      'اكتب فكرة، أو سجّل صوت، أو ضيف PDF أو صور، وFIKRAH هترتّبها وتربطها لوحدها.';
 
   @override
   String get addFirstNote => 'ضيف أول ملاحظة';
@@ -310,7 +315,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get untitledNote => 'ملاحظة جديدة';
 
   @override
-  String get openFileFailed => 'مقدرناش نفتح الملف. اتأكد إن عندك تطبيق يفتح النوع ده.';
+  String get openFileFailed =>
+      'مقدرناش نفتح الملف. اتأكد إن عندك تطبيق يفتح النوع ده.';
 
   @override
   String get noteOptions => 'خيارات الملاحظة';
@@ -331,7 +337,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get deleteNoteTitle => 'تحذف الملاحظة دي؟';
 
   @override
-  String get deleteNoteBody => 'الملاحظة وملفاتها وروابطها هتتحذف، ومش هتعرف ترجّعها.';
+  String get deleteNoteBody =>
+      'الملاحظة وملفاتها وروابطها هتتحذف، ومش هتعرف ترجّعها.';
 
   @override
   String get noteDeleted => 'الملاحظة اتحذفت';
@@ -349,7 +356,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get noteNotFoundBody => 'يمكن تكون اتحذفت.';
 
   @override
-  String get analysisFailedBanner => 'مقدرناش نحلل الملاحظة، بس هي محفوظة زي ما هي.';
+  String get analysisFailedBanner =>
+      'مقدرناش نحلل الملاحظة، بس هي محفوظة زي ما هي.';
 
   @override
   String get analyzeAgain => 'حلّلها تاني';
@@ -418,7 +426,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get noteTextA11y => 'نص الملاحظة';
 
   @override
-  String get originalKeptHint => 'النص الأصلي بيفضل محفوظ، وتقدر ترجّعه من خيارات الملاحظة.';
+  String get originalKeptHint =>
+      'النص الأصلي بيفضل محفوظ، وتقدر ترجّعه من خيارات الملاحظة.';
 
   @override
   String get clusterGeneral => 'أفكار عامة';
@@ -433,7 +442,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get linksEmptyTitle => 'الروابط بتظهر هنا';
 
   @override
-  String get linksEmptyBody => 'ضيف ملاحظتين أو أكتر عن مواضيع قريبة، وFIKRAH هتربطهم ببعض.';
+  String get linksEmptyBody =>
+      'ضيف ملاحظتين أو أكتر عن مواضيع قريبة، وFIKRAH هتربطهم ببعض.';
 
   @override
   String get addNote => 'ضيف ملاحظة';
@@ -463,7 +473,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get noLinksYet => 'لسه مفيش روابط. الملاحظات اللي بتتكلم في نفس المواضيع هتتربط ببعض لوحدها.';
+  String get noLinksYet =>
+      'لسه مفيش روابط. الملاحظات اللي بتتكلم في نفس المواضيع هتتربط ببعض لوحدها.';
 
   @override
   String nodeMeta(String cluster, String linksCount) {
@@ -480,7 +491,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get clearChatTitle => 'تمسح المحادثة؟';
 
   @override
-  String get clearChatBody => 'الأسئلة والإجابات هتتمسح، والملاحظات نفسها مش هيحصلها حاجة.';
+  String get clearChatBody =>
+      'الأسئلة والإجابات هتتمسح، والملاحظات نفسها مش هيحصلها حاجة.';
 
   @override
   String get clear => 'امسح';
@@ -503,10 +515,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get askEmptyTitle => 'اسأل عن ملاحظاتك';
 
   @override
-  String get askEmptyNoNotes => 'ضيف ملاحظات الأول، وبعدين اسأل عنها هنا. الإجابة بتيجي من ملاحظاتك بس، ومعاها المصدر.';
+  String get askEmptyNoNotes =>
+      'ضيف ملاحظات الأول، وبعدين اسأل عنها هنا. الإجابة بتيجي من ملاحظاتك بس، ومعاها المصدر.';
 
   @override
-  String get askEmptyBody => 'الإجابة بتيجي من ملاحظات المشروع ده بس، ومعاها المصدر.';
+  String get askEmptyBody =>
+      'الإجابة بتيجي من ملاحظات المشروع ده بس، ومعاها المصدر.';
 
   @override
   String get askHint => 'اسأل عن أي حاجة في ملاحظاتك';
@@ -539,7 +553,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get eraseAllDone => 'كل حاجة اتمسحت';
 
   @override
-  String get eraseAllPartial => 'البيانات اتمسحت، بس فيه ملفات لسه. هتتمسح لوحدها أول ما تفتح التطبيق تاني.';
+  String get eraseAllPartial =>
+      'البيانات اتمسحت، بس فيه ملفات لسه. هتتمسح لوحدها أول ما تفتح التطبيق تاني.';
 
   @override
   String get eraseAllFailed => 'مقدرناش نمسح البيانات. جرّب تاني.';
@@ -560,10 +575,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get themeDark => 'غامق';
 
   @override
-  String get themeHint => '«زي الموبايل» بيخلّي شكل التطبيق فاتح أو غامق على حسب موبايلك.';
+  String get themeHint =>
+      '«زي الموبايل» بيخلّي شكل التطبيق فاتح أو غامق على حسب موبايلك.';
 
   @override
-  String get dataStaysLocal => 'ملاحظاتك وملفاتك محفوظة على الموبايل ده بس، ومش بتتبعت لأي مكان.';
+  String get dataStaysLocal =>
+      'ملاحظاتك وملفاتك محفوظة على الموبايل ده بس، ومش بتتبعت لأي مكان.';
 
   @override
   String get eraseAll => 'امسح كل البيانات';
@@ -635,13 +652,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get sample4Title => 'إدارة الحالة في Flutter';
 
   @override
-  String get sample4Body => 'هستخدم riverpod لإدارة الحالة في flutter، وقاعدة بيانات محلية للنسخة التجريبية.';
+  String get sample4Body =>
+      'هستخدم riverpod لإدارة الحالة في flutter، وقاعدة بيانات محلية للنسخة التجريبية.';
 
   @override
   String get sample5Title => 'الباك إند';
 
   @override
-  String get sample5Body => 'علاء هيعمل الباك إند بـfastapi و postgres مع pgvector، والتطبيق هيكلمه عن طريق api.';
+  String get sample5Body =>
+      'علاء هيعمل الباك إند بـfastapi و postgres مع pgvector، والتطبيق هيكلمه عن طريق api.';
 
   @override
   String get sample6Title => 'البحث الدلالي';
@@ -654,16 +673,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get sample7Title => 'محاضرة الشبكات';
 
   @override
-  String get sample7Body => 'محاضرة الشبكات النهارده كانت عن TCP و UDP، لازم أراجعها قبل الامتحان.';
+  String get sample7Body =>
+      'محاضرة الشبكات النهارده كانت عن TCP و UDP، لازم أراجعها قبل الامتحان.';
 
   @override
   String get clearSearch => 'امسح البحث';
 
   @override
-  String get noteSavedNoText => 'الملاحظة اتحفظت. اكتب عنها كام سطر عشان تتربط بالباقي';
+  String get noteSavedNoText =>
+      'الملاحظة اتحفظت. اكتب عنها كام سطر عشان تتربط بالباقي';
 
   @override
-  String get noTextNoLinks => 'الملاحظة دي مفيهاش نص، عشان كده FIKRAH مش هتعرف تربطها بحاجة.';
+  String get noTextNoLinks =>
+      'الملاحظة دي مفيهاش نص، عشان كده FIKRAH مش هتعرف تربطها بحاجة.';
 
   @override
   String get pdfOpenElsewhere => 'افتح في تطبيق تاني';
@@ -740,13 +762,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get pdfFormat => 'PDF';
 
   @override
-  String get removeAttachmentBody => 'الملف هيتحذف من الملاحظة لما تحفظ التغييرات، ومش هتعرف ترجّعه.';
+  String get removeAttachmentBody =>
+      'الملف هيتحذف من الملاحظة لما تحفظ التغييرات، ومش هتعرف ترجّعه.';
 
   @override
-  String get emptyNoteBlocked => 'الملاحظة مينفعش تبقى فاضية. اكتب نص أو ضيف ملف.';
+  String get emptyNoteBlocked =>
+      'الملاحظة مينفعش تبقى فاضية. اكتب نص أو ضيف ملف.';
 
   @override
-  String get pdfPasswordProtected => 'الملف ده محمي بكلمة سر. تقدر تفتحه في تطبيق تاني.';
+  String get pdfPasswordProtected =>
+      'الملف ده محمي بكلمة سر. تقدر تفتحه في تطبيق تاني.';
 
   @override
   String get noteLinksHeader => 'الروابط';
@@ -755,7 +780,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get linkToNote => 'اربط بملاحظة';
 
   @override
-  String get noteLinksEmpty => 'لسه مفيش روابط للملاحظة دي. دوس «اربط بملاحظة» عشان تربطها بملاحظات تانية.';
+  String get noteLinksEmpty =>
+      'لسه مفيش روابط للملاحظة دي. دوس «اربط بملاحظة» عشان تربطها بملاحظات تانية.';
 
   @override
   String get noteLinksLoadFailed => 'مقدرناش نجيب الروابط دلوقتي.';
@@ -807,7 +833,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get removeLinkTitle => 'تشيل الرابط ده؟';
 
   @override
-  String get removeLinkBody => 'الملاحظتين هيفضلوا زي ما هم، بس FIKRAH مش هتقترح تربطهم ببعض تاني.';
+  String get removeLinkBody =>
+      'الملاحظتين هيفضلوا زي ما هم، بس FIKRAH مش هتقترح تربطهم ببعض تاني.';
 
   @override
   String get removeLinkConfirm => 'شيل';
@@ -825,7 +852,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get alreadyLinked => 'مربوطة أصلاً';
 
   @override
-  String get linkPickerEmpty => 'مفيش ملاحظات تانية في المشروع ده تربطها بالملاحظة دي.';
+  String get linkPickerEmpty =>
+      'مفيش ملاحظات تانية في المشروع ده تربطها بالملاحظة دي.';
 
   @override
   String get linkFailed => 'مقدرناش نربط الملاحظات. جرّب تاني.';
@@ -877,7 +905,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get moveNoteBodyNoLinks => 'الملاحظة هتتنقل بملفاتها، ومفيش روابط هتتشال.';
+  String get moveNoteBodyNoLinks =>
+      'الملاحظة هتتنقل بملفاتها، ومفيش روابط هتتشال.';
 
   @override
   String get moveConfirm => 'انقل';
@@ -945,7 +974,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get deleteProjectEmptyChatBody => 'المشروع ده مفيهوش ملاحظات، بس المحادثة اللي فيه هتتحذف. مش هتعرف ترجّعها.';
+  String get deleteProjectEmptyChatBody =>
+      'المشروع ده مفيهوش ملاحظات، بس المحادثة اللي فيه هتتحذف. مش هتعرف ترجّعها.';
 
   @override
   String selectedCount(int count) {
@@ -1069,12 +1099,18 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'الملاحظات هتتنقل بملفاتها، وهيتشال $lost بينها وبين الملاحظات اللي هتفضل هنا.',
-      many: 'الملاحظات هتتنقل بملفاتها، وهيتشال $lost بينها وبين الملاحظات اللي هتفضل هنا.',
-      few: 'الملاحظات هتتنقل بملفاتها، وهيتشال $lost بينها وبين الملاحظات اللي هتفضل هنا.',
-      two: 'الملاحظتين هيتنقلوا بملفاتهم، وهيتشال $lost بينهم وبين الملاحظات اللي هتفضل هنا.',
-      one: 'الملاحظة هتتنقل بملفاتها، وهيتشال $lost بينها وبين الملاحظات اللي هتفضل هنا.',
-      zero: 'الملاحظات هتتنقل بملفاتها، وهيتشال $lost بينها وبين الملاحظات اللي هتفضل هنا.',
+      other:
+          'الملاحظات هتتنقل بملفاتها، وهيتشال $lost بينها وبين الملاحظات اللي هتفضل هنا.',
+      many:
+          'الملاحظات هتتنقل بملفاتها، وهيتشال $lost بينها وبين الملاحظات اللي هتفضل هنا.',
+      few:
+          'الملاحظات هتتنقل بملفاتها، وهيتشال $lost بينها وبين الملاحظات اللي هتفضل هنا.',
+      two:
+          'الملاحظتين هيتنقلوا بملفاتهم، وهيتشال $lost بينهم وبين الملاحظات اللي هتفضل هنا.',
+      one:
+          'الملاحظة هتتنقل بملفاتها، وهيتشال $lost بينها وبين الملاحظات اللي هتفضل هنا.',
+      zero:
+          'الملاحظات هتتنقل بملفاتها، وهيتشال $lost بينها وبين الملاحظات اللي هتفضل هنا.',
     );
     return '$_temp0';
   }
@@ -1145,7 +1181,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get groupEmptyTitle => 'المجموعة دي فاضية';
 
   @override
-  String get groupEmptyBody => 'دوس ضغطة طويلة على ملاحظة عشان تختارها، وبعدين «مجموعة».';
+  String get groupEmptyBody =>
+      'دوس ضغطة طويلة على ملاحظة عشان تختارها، وبعدين «مجموعة».';
 
   @override
   String noteGroupA11y(String group) {
@@ -1197,13 +1234,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get groupRuleMissingGroup => 'المجموعة دي مابقتش موجودة.';
 
   @override
-  String get groupRuleInvalidParent => 'تقدر تحط المجموعة جوه مجموعة رئيسية بس، مش جوه مجموعة فرعية.';
+  String get groupRuleInvalidParent =>
+      'تقدر تحط المجموعة جوه مجموعة رئيسية بس، مش جوه مجموعة فرعية.';
 
   @override
   String get groupRuleSelfParent => 'مينفعش تحط المجموعة جوه نفسها.';
 
   @override
-  String get groupRuleHasChildren => 'المجموعة دي جواها مجموعات، فمينفعش تتحط جوه مجموعة تانية.';
+  String get groupRuleHasChildren =>
+      'المجموعة دي جواها مجموعات، فمينفعش تتحط جوه مجموعة تانية.';
 
   @override
   String get suggestedTopics => 'مواضيع مقترحة';
@@ -1284,7 +1323,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get vtExperimental => 'تجريبي';
 
   @override
-  String get vtIntro => 'الموديل بيشتغل على الموبايل، ومفيش حاجة بتترفع. محتاج تحميل مرة واحدة.';
+  String get vtIntro =>
+      'الموديل بيشتغل على الموبايل، ومفيش حاجة بتترفع. محتاج تحميل مرة واحدة.';
 
   @override
   String get vtModel => 'الموديل';
@@ -1383,7 +1423,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get vtClips => 'آخر تسجيلاتك';
 
   @override
-  String get vtNoRecordings => 'سجّل كام كلمة عشان تجرّب التفريغ. آخر 10 تسجيلات بيفضلوا هنا.';
+  String get vtNoRecordings =>
+      'سجّل كام كلمة عشان تجرّب التفريغ. آخر 10 تسجيلات بيفضلوا هنا.';
 
   @override
   String vtClip(String number, String format) {
@@ -1470,7 +1511,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get vtTimingHint => 'الوقت بيشمل تجهيز الصوت وتشغيل الموديل. الذاكرة للتطبيق كله.';
+  String get vtTimingHint =>
+      'الوقت بيشمل تجهيز الصوت وتشغيل الموديل. الذاكرة للتطبيق كله.';
 
   @override
   String get vtHistory => 'تجارب قبل كده';
@@ -1479,16 +1521,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get vtLive => 'نص وإنت بتتكلم';
 
   @override
-  String get vtLiveHint => 'النص بيتعدّل وإنت بتتكلم. لما توقّف، ممكن ياخد شوية وقت.';
+  String get vtLiveHint =>
+      'النص بيتعدّل وإنت بتتكلم. لما توقّف، ممكن ياخد شوية وقت.';
 
   @override
   String get vtLiveStart => 'ابدأ التفريغ المباشر';
 
   @override
-  String get vtLiveTiming => 'وقت التجربة المباشرة بيشمل وقت كلامك، فمش مقياس لسرعة التفريغ.';
+  String get vtLiveTiming =>
+      'وقت التجربة المباشرة بيشمل وقت كلامك، فمش مقياس لسرعة التفريغ.';
 
   @override
-  String get vtNetworkError => 'مقدرناش نحمّل الموديل. اتأكد من الإنترنت وجرّب تاني.';
+  String get vtNetworkError =>
+      'مقدرناش نحمّل الموديل. اتأكد من الإنترنت وجرّب تاني.';
 
   @override
   String get vtInterruptedError => 'التحميل أو التسجيل اتقطع. جرّب تاني.';
@@ -1497,16 +1542,20 @@ class AppLocalizationsAr extends AppLocalizations {
   String get vtCorruptError => 'مقدرناش نقرا الموديل. احذفه وحمّله تاني.';
 
   @override
-  String get vtEmptyError => 'التسجيل فاضي أو مش سليم. سجّل كام كلمة وجرّب تاني.';
+  String get vtEmptyError =>
+      'التسجيل فاضي أو مش سليم. سجّل كام كلمة وجرّب تاني.';
 
   @override
-  String get vtTranscriptionError => 'مقدرناش نفرّغ الصوت. جرّب تسجيل أقصر أو موديل أصغر.';
+  String get vtTranscriptionError =>
+      'مقدرناش نفرّغ الصوت. جرّب تسجيل أقصر أو موديل أصغر.';
 
   @override
-  String get vtStorageError => 'المساحة مش كفاية. فضّي مساحة أو اختار موديل أصغر وجرّب تاني.';
+  String get vtStorageError =>
+      'المساحة مش كفاية. فضّي مساحة أو اختار موديل أصغر وجرّب تاني.';
 
   @override
-  String get vtStorageCheckError => 'مقدرناش نعرف المساحة الفاضية. اقفل الشاشة وافتحها وجرّب تاني.';
+  String get vtStorageCheckError =>
+      'مقدرناش نعرف المساحة الفاضية. اقفل الشاشة وافتحها وجرّب تاني.';
 
   @override
   String get vtCancelled => 'التحميل اتلغى. تقدر تبدأه تاني.';
@@ -1536,16 +1585,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get trAutomatic => 'فرّغ التسجيلات تلقائي';
 
   @override
-  String get trAutomaticHint => 'بيشتغل على الموبايل بعد الحفظ، وممكن ياخد شوية وقت.';
+  String get trAutomaticHint =>
+      'بيشتغل على الموبايل بعد الحفظ، وممكن ياخد شوية وقت.';
 
   @override
-  String get trDownloadFirst => 'حمّل موديل الأول عشان تفرّغ التسجيلات على الموبايل.';
+  String get trDownloadFirst =>
+      'حمّل موديل الأول عشان تفرّغ التسجيلات على الموبايل.';
 
   @override
   String get trAfterSave => 'فرّغه بعد الحفظ';
 
   @override
-  String get trQueueFailed => 'التسجيل اتحفظ، بس مقدرناش نضيفه للتفريغ. جرّب من الملاحظة.';
+  String get trQueueFailed =>
+      'التسجيل اتحفظ، بس مقدرناش نضيفه للتفريغ. جرّب من الملاحظة.';
 
   @override
   String get trWorking => 'بيفرّغ الصوت…';
@@ -1565,19 +1617,22 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get trModelMissing => 'الموديل مش موجود أو ملفه بايظ. حمّله من إعدادات الصوت وجرّب تاني.';
+  String get trModelMissing =>
+      'الموديل مش موجود أو ملفه بايظ. حمّله من إعدادات الصوت وجرّب تاني.';
 
   @override
   String get trBusy => 'تفريغ تاني أخد وقت طويل. جرّب تاني لما يخلص.';
 
   @override
-  String get trAudioUnreadable => 'مقدرناش نقرا التسجيل أو نطلع منه كلام. جرّب تشغّله الأول.';
+  String get trAudioUnreadable =>
+      'مقدرناش نقرا التسجيل أو نطلع منه كلام. جرّب تشغّله الأول.';
 
   @override
   String get trFailed => 'مقدرناش نفرّغ التسجيل. جرّب تاني.';
 
   @override
-  String get trInterruptedTwice => 'التفريغ وقف مرتين لما التطبيق اتقفل. جرّب تاني أو اختار موديل أصغر.';
+  String get trInterruptedTwice =>
+      'التفريغ وقف مرتين لما التطبيق اتقفل. جرّب تاني أو اختار موديل أصغر.';
 
   @override
   String get trNotificationChannel => 'تفريغ الصوت';
@@ -1596,7 +1651,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get trNotificationWhy => 'اسمح بالإشعارات عشان تتابع التفريغ وإنت برّه التطبيق.';
+  String get trNotificationWhy =>
+      'اسمح بالإشعارات عشان تتابع التفريغ وإنت برّه التطبيق.';
 
   @override
   String get trOpenSettings => 'افتح إعدادات الصوت';
@@ -1608,7 +1664,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get trRedo => 'فرّغ تاني';
 
   @override
-  String get vtEngineBusy => 'فيه تسجيل بيتفرّغ دلوقتي. استنى لما يخلص وجرّب تاني.';
+  String get vtEngineBusy =>
+      'فيه تسجيل بيتفرّغ دلوقتي. استنى لما يخلص وجرّب تاني.';
 
   @override
   String get vsEngine => 'طريقة التفريغ';
@@ -1647,7 +1704,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get vsLanguageHint => 'لغة متوقعة (اختياري)';
 
   @override
-  String get vsLanguageHelp => 'كود زي ar أو en. سيبه فاضي عشان تستخدم لغة الكلام المختارة.';
+  String get vsLanguageHelp =>
+      'كود زي ar أو en. سيبه فاضي عشان تستخدم لغة الكلام المختارة.';
 
   @override
   String get vsShowKey => 'اعرض المفتاح';
@@ -1668,7 +1726,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get vsDeleteTitle => 'تحذف الخدمة دي؟';
 
   @override
-  String get vsDeleteBody => 'المفتاح هيتمسح، والتفريغ هيرجع للموبايل لو الخدمة دي متختارة.';
+  String get vsDeleteBody =>
+      'المفتاح هيتمسح، والتفريغ هيرجع للموبايل لو الخدمة دي متختارة.';
 
   @override
   String vsConsentTitle(String service) {
@@ -1684,10 +1743,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get vsConsentConfirm => 'موافق';
 
   @override
-  String get vsHttpWarning => 'الاتصال ده من غير تشفير. استخدمه على شبكة محلية موثوقة بس.';
+  String get vsHttpWarning =>
+      'الاتصال ده من غير تشفير. استخدمه على شبكة محلية موثوقة بس.';
 
   @override
-  String get vsInvalidUrl => 'اكتب عنوان HTTPS، أو HTTP لموبايلك أو عنوان شبكة محلية.';
+  String get vsInvalidUrl =>
+      'اكتب عنوان HTTPS، أو HTTP لموبايلك أو عنوان شبكة محلية.';
 
   @override
   String get vsInvalidFields => 'راجع الاسم والموديل وكود اللغة.';
@@ -1720,7 +1781,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get vsRemovedService => 'خدمة اتحذفت';
 
   @override
-  String get vsLiveLocal => 'النص وقت الكلام متاح على الموبايل بس. غيّر طريقة التفريغ عشان تجرّبه.';
+  String get vsLiveLocal =>
+      'النص وقت الكلام متاح على الموبايل بس. غيّر طريقة التفريغ عشان تجرّبه.';
 
   @override
   String vsRemoteAutoHint(String service) {
@@ -1734,22 +1796,26 @@ class AppLocalizationsAr extends AppLocalizations {
   String get vsKeyRejected => 'الخدمة رفضت المفتاح. راجعه في إعدادات الصوت.';
 
   @override
-  String get vsRateLimited => 'وصلت لحد الاستخدام أو الرصيد خلص. راجع حسابك أو جرّب بعد شوية.';
+  String get vsRateLimited =>
+      'وصلت لحد الاستخدام أو الرصيد خلص. راجع حسابك أو جرّب بعد شوية.';
 
   @override
-  String get vsTooLarge => 'التسجيل كبير أو طويل على الخدمة دي. جرّب تسجيل أقصر أو خدمة تانية.';
+  String get vsTooLarge =>
+      'التسجيل كبير أو طويل على الخدمة دي. جرّب تسجيل أقصر أو خدمة تانية.';
 
   @override
   String get vsServiceError => 'الخدمة عندها مشكلة دلوقتي. جرّب بعد شوية.';
 
   @override
-  String get vsUnexpected => 'الخدمة رجّعت رد مش مفهوم. راجع عنوانها والموديل في إعدادات الصوت.';
+  String get vsUnexpected =>
+      'الخدمة رجّعت رد مش مفهوم. راجع عنوانها والموديل في إعدادات الصوت.';
 
   @override
   String get vsTimeout => 'الخدمة اتأخرت في الرد. اتأكد من الاتصال وجرّب تاني.';
 
   @override
-  String get vsNeedsConsent => 'وافق إن التسجيلات تتبعت برّه الموبايل من إعدادات الصوت الأول.';
+  String get vsNeedsConsent =>
+      'وافق إن التسجيلات تتبعت برّه الموبايل من إعدادات الصوت الأول.';
 
   @override
   String get vsRegion => 'المنطقة';
@@ -1784,7 +1850,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get vsQwen => 'Qwen ASR';
 
   @override
-  String get vsRemoteTiming => 'الوقت بيشمل رفع التسجيل وانتظار الخدمة. الذاكرة للتطبيق كله.';
+  String get vsRemoteTiming =>
+      'الوقت بيشمل رفع التسجيل وانتظار الخدمة. الذاكرة للتطبيق كله.';
 
   @override
   String get v2Off => 'من غير تفريغ';
@@ -1810,7 +1877,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get v2Arabic => 'بيدعم العربي. جرّبه على المصري والإنجليزي مع بعض.';
 
   @override
-  String get v2Generative => 'بيفهم العربي، بس ممكن يعيد صياغة الكلام. راجع التفريغ.';
+  String get v2Generative =>
+      'بيفهم العربي، بس ممكن يعيد صياغة الكلام. راجع التفريغ.';
 
   @override
   String get v2Unsupported => 'لسه مش مدعوم هنا';
@@ -1833,10 +1901,12 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get v2DiscoveryHint => 'بيراجع الموديلات عند الخدمة برّه الموبايل، من غير ما يبعت صوت.';
+  String get v2DiscoveryHint =>
+      'بيراجع الموديلات عند الخدمة برّه الموبايل، من غير ما يبعت صوت.';
 
   @override
-  String get v2DiscoveryQwen => 'مراجعة الموديلات مش متاحة لـQwen هنا. استخدم الموديل المقترح أو اكتب اسم الموديل.';
+  String get v2DiscoveryQwen =>
+      'مراجعة الموديلات مش متاحة لـQwen هنا. استخدم الموديل المقترح أو اكتب اسم الموديل.';
 
   @override
   String get v2EditTranscript => 'عدّل التفريغ';
@@ -1851,13 +1921,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get v2UseTranscript => 'استخدمه';
 
   @override
-  String get v2CopyUnchanged => 'التفريغ اتحفظ، بس نص الملاحظة متغيّرش عشان اتعدّل قبل كده.';
+  String get v2CopyUnchanged =>
+      'التفريغ اتحفظ، بس نص الملاحظة متغيّرش عشان اتعدّل قبل كده.';
 
   @override
   String get v2AppendTranscript => 'ضيفه للملاحظة';
 
   @override
-  String get v2TranscriptConflict => 'التفريغ اتغيّر وإنت بتعدّل. ارجع وافتحه تاني.';
+  String get v2TranscriptConflict =>
+      'التفريغ اتغيّر وإنت بتعدّل. ارجع وافتحه تاني.';
 
   @override
   String get v2TranscriptFailed => 'مقدرناش نحفظ التفريغ. جرّب تاني.';
@@ -1908,10 +1980,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get linksSuggestionsEmpty => 'مفيش اقتراحات دلوقتي';
 
   @override
-  String get linksSuggestionsEmptyBody => 'لما يبقى فيه اقتراحات جديدة، هتلاقيها هنا.';
+  String get linksSuggestionsEmptyBody =>
+      'لما يبقى فيه اقتراحات جديدة، هتلاقيها هنا.';
 
   @override
-  String get linksBrowseSuggestionsBody => 'فيه اقتراحات مستنية رأيك. اقبل أي رابط عشان يظهر هنا.';
+  String get linksBrowseSuggestionsBody =>
+      'فيه اقتراحات مستنية رأيك. اقبل أي رابط عشان يظهر هنا.';
 
   @override
   String linksSuggestionsCount(int count) {
@@ -1924,7 +1998,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get linksFilterEmptyBody => 'مفيش حاجة هنا لسه. جرّب مجموعة أو موضوع تاني.';
+  String get linksFilterEmptyBody =>
+      'مفيش حاجة هنا لسه. جرّب مجموعة أو موضوع تاني.';
 
   @override
   String get linkSuggestionRejected => 'الاقتراح اترفض';
@@ -1954,7 +2029,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get capsuleTranscribing => 'بيفرّغ الصوت…';
 
   @override
-  String get capsuleTranscribingA11y => 'بيفرّغ التسجيل. دوس عشان تفتح الملاحظة';
+  String get capsuleTranscribingA11y =>
+      'بيفرّغ التسجيل. دوس عشان تفتح الملاحظة';
 
   @override
   String get navHome => 'الرئيسية';
@@ -1993,7 +2069,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get welcomeTagline => 'اكتب. اربط. اسأل.';
 
   @override
-  String get welcomeSubtitle => 'أفكارك متوصّلة ببعض. اسأل ملاحظاتك وخد إجابات من تفكيرك.';
+  String get welcomeSubtitle =>
+      'أفكارك متوصّلة ببعض. اسأل ملاحظاتك وخد إجابات من تفكيرك.';
 
   @override
   String get welcomeStartWriting => 'ابدأ الكتابة';
@@ -2153,13 +2230,15 @@ class AppLocalizationsAr extends AppLocalizations {
       'سياسة كلمة المرور وروابط البريد وإعدادات Google محتاجة اتفاق. مفيش استخدام لبيانات دخول حقيقية أو إرسال بريد هنا.';
 
   @override
-  String get productYourSessionExpiredSignInAgain => 'الجلسة انتهت. سجّل دخول تاني.';
+  String get productYourSessionExpiredSignInAgain =>
+      'الجلسة انتهت. سجّل دخول تاني.';
 
   @override
   String get productPreviewAccountJourneys => 'تجربة رحلات الحساب';
 
   @override
-  String get productUseFixtureAddressesOnlyRegistrationVerificationAndRecovery =>
+  String
+  get productUseFixtureAddressesOnlyRegistrationVerificationAndRecovery =>
       'استخدم عناوين التطوير فقط. التسجيل والتفعيل والاسترجاع بيعرضوا حالات تجريبية، بدون إرسال بريد أو إنشاء حساب حقيقي.';
 
   @override
@@ -2227,10 +2306,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get productPreviewSeparateEmptyAccount => 'تجربة حساب منفصل وفارغ';
 
   @override
-  String get productVerificationPreviewCompleteSignInSeparately => 'اكتملت تجربة التفعيل. سجّل الدخول بشكل منفصل.';
+  String get productVerificationPreviewCompleteSignInSeparately =>
+      'اكتملت تجربة التفعيل. سجّل الدخول بشكل منفصل.';
 
   @override
-  String get productResetPreviewCompleteSignInAgain => 'اكتملت تجربة إعادة التعيين. سجّل دخول تاني.';
+  String get productResetPreviewCompleteSignInAgain =>
+      'اكتملت تجربة إعادة التعيين. سجّل دخول تاني.';
 
   @override
   String get productDevelopmentAcknowledgmentOnlyNoRealDeliveryOrAccount =>
@@ -2247,7 +2328,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'فيه محاولة حفظ لم تتأكد. أعدها بنفس المشروع والمحتوى قبل تغيير المسودة.';
 
   @override
-  String get productReturnToThePendingAttemptSProject => 'ارجع لمشروع محاولة الحفظ';
+  String get productReturnToThePendingAttemptSProject =>
+      'ارجع لمشروع محاولة الحفظ';
 
   @override
   String get productTitleOptional => 'العنوان (اختياري)';
@@ -2288,7 +2370,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get productUseThisTextInTheDraft => 'استخدم النص في المسودة';
 
   @override
-  String get productThenPressSaveTextNoteWhenReady => 'بعد المراجعة اضغط حفظ ملاحظة نصية.';
+  String get productThenPressSaveTextNoteWhenReady =>
+      'بعد المراجعة اضغط حفظ ملاحظة نصية.';
 
   @override
   String get productDiscardRecording => 'إلغاء التسجيل';
@@ -2330,35 +2413,44 @@ class AppLocalizationsAr extends AppLocalizations {
       'اسمح باستخدام الميكروفون من إعدادات الجهاز ثم حاول تاني.';
 
   @override
-  String get productCheckTheInputYourDraftHasBeenKept => 'راجع البيانات. المسودة محفوظة كما هي.';
+  String get productCheckTheInputYourDraftHasBeenKept =>
+      'راجع البيانات. المسودة محفوظة كما هي.';
 
   @override
-  String get productSignInAgainOrCheckYourCredentials => 'سجّل دخول تاني أو راجع بيانات الدخول.';
+  String get productSignInAgainOrCheckYourCredentials =>
+      'سجّل دخول تاني أو راجع بيانات الدخول.';
 
   @override
-  String get productVerifyYourEmailBeforeSigningIn => 'فعّل بريدك الإلكتروني قبل الدخول.';
+  String get productVerifyYourEmailBeforeSigningIn =>
+      'فعّل بريدك الإلكتروني قبل الدخول.';
 
   @override
-  String get productThisItemIsNoLongerAvailableReloadThe => 'العنصر ده مش متاح. حدّث المشروع الحالي.';
+  String get productThisItemIsNoLongerAvailableReloadThe =>
+      'العنصر ده مش متاح. حدّث المشروع الحالي.';
 
   @override
-  String get productTheStateChangedReloadAndReviewBeforeActing => 'الحالة اتغيرت. حدّث وراجعها قبل تنفيذ الإجراء تاني.';
+  String get productTheStateChangedReloadAndReviewBeforeActing =>
+      'الحالة اتغيرت. حدّث وراجعها قبل تنفيذ الإجراء تاني.';
 
   @override
   String get productThisCreationAttemptRefersToADeletedNote =>
       'محاولة الحفظ دي تخص ملاحظة اتحذفت، ومش هتتعمل تلقائيًا من جديد.';
 
   @override
-  String get productTheInputIsTooLargeReduceItBefore => 'حجم المدخل كبير. قلّله قبل المحاولة.';
+  String get productTheInputIsTooLargeReduceItBefore =>
+      'حجم المدخل كبير. قلّله قبل المحاولة.';
 
   @override
-  String get productThisRecordingFormatIsNotSupported => 'صيغة التسجيل دي غير مدعومة.';
+  String get productThisRecordingFormatIsNotSupported =>
+      'صيغة التسجيل دي غير مدعومة.';
 
   @override
-  String get productRequestLimitReachedWaitBeforeTryingAgain => 'وصلت لحد الطلبات. استنى قبل المحاولة.';
+  String get productRequestLimitReachedWaitBeforeTryingAgain =>
+      'وصلت لحد الطلبات. استنى قبل المحاولة.';
 
   @override
-  String get productThisServiceIsUnavailableYourInputHasBeen => 'الخدمة مش متاحة حاليًا. البيانات اللي كتبتها موجودة.';
+  String get productThisServiceIsUnavailableYourInputHasBeen =>
+      'الخدمة مش متاحة حاليًا. البيانات اللي كتبتها موجودة.';
 
   @override
   String get productTheResultIsUncertainReconcileBeforeTryingAgain =>
@@ -2426,7 +2518,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'بحث التطوير بيطابق النصوص التجريبية حرفيًا، مش بحث دلالي.';
 
   @override
-  String get productStillProcessingReloadLaterTheSavedNoteIs => 'لسه قيد المعالجة. حدّث لاحقًا؛ الملاحظة محفوظة.';
+  String get productStillProcessingReloadLaterTheSavedNoteIs =>
+      'لسه قيد المعالجة. حدّث لاحقًا؛ الملاحظة محفوظة.';
 
   @override
   String get productSearchResults => 'نتائج البحث';
@@ -2448,7 +2541,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'تم تحميل الاقتراح الحالي. راجعه قبل اختيار إجراء جديد.';
 
   @override
-  String get productThisNoteIsUnavailableInTheSelectedProject => 'الملاحظة مش متاحة في المشروع الحالي.';
+  String get productThisNoteIsUnavailableInTheSelectedProject =>
+      'الملاحظة مش متاحة في المشروع الحالي.';
 
   @override
   String get productSavedContent => 'المحتوى المحفوظ';
@@ -2466,13 +2560,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get productRefinementProposal => 'اقتراح تحسين';
 
   @override
-  String get productAcceptAndReplaceSavedContent => 'قبول واستبدال المحتوى المحفوظ';
+  String get productAcceptAndReplaceSavedContent =>
+      'قبول واستبدال المحتوى المحفوظ';
 
   @override
   String get productReplaceSavedContent => 'استبدال المحتوى المحفوظ؟';
 
   @override
-  String get productAcceptancePermanentlyReplacesTheContentAndStartsProcessing =>
+  String
+  get productAcceptancePermanentlyReplacesTheContentAndStartsProcessing =>
       'القبول بيستبدل المحتوى نهائيًا وبيبدأ المعالجة من جديد. مفيش تراجع أو سجل نسخ.';
 
   @override
@@ -2503,7 +2599,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get productDeleteNote2 => 'حذف الملاحظة؟';
 
   @override
-  String get productItsRelationshipsAndSourceCitationsWillAlsoBe => 'العلاقات والإشارات للملاحظة كمصدر هتتحذف كمان.';
+  String get productItsRelationshipsAndSourceCitationsWillAlsoBe =>
+      'العلاقات والإشارات للملاحظة كمصدر هتتحذف كمان.';
 
   @override
   String get productKnowledgeMap => 'خريطة المعرفة';
@@ -2516,7 +2613,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'كل نقطة ملاحظة. الخطوط بتعرض العلاقات الواردة فقط. اسحب الملاحظات أو استخدم إصبعين للتكبير.';
 
   @override
-  String get productNoCompletedNotesInThisProjectYet => 'مفيش ملاحظات مكتملة المعالجة في المشروع لسه.';
+  String get productNoCompletedNotesInThisProjectYet =>
+      'مفيش ملاحظات مكتملة المعالجة في المشروع لسه.';
 
   @override
   String get productZoomIn => 'تكبير';
@@ -2569,7 +2667,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get productYou => 'أنت';
 
   @override
-  String get productNotSupportedByThisProjectSKnowledge => 'غير مدعوم بمعرفة المشروع ده';
+  String get productNotSupportedByThisProjectSKnowledge =>
+      'غير مدعوم بمعرفة المشروع ده';
 
   @override
   String get productProvisionalNotConfirmedSaved => 'عرض مؤقت · لم يتأكد حفظه';
@@ -2578,7 +2677,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get productStopWaiting => 'إيقاف الانتظار';
 
   @override
-  String get productReloadHistoryBeforeSendingAgain => 'حمّل السجل قبل الإرسال تاني';
+  String get productReloadHistoryBeforeSendingAgain =>
+      'حمّل السجل قبل الإرسال تاني';
 
   @override
   String get productHistoryReloadedReviewItBeforeDeliberatelySendingYour =>
@@ -2683,7 +2783,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get uiPreviewNotice => 'معاينة تطوير · بيانات مؤقتة';
 
   @override
-  String get uiGoogleUnavailable => 'تسجيل الدخول عبر Google غير متاح في هذه المعاينة.';
+  String get uiGoogleUnavailable =>
+      'تسجيل الدخول عبر Google غير متاح في هذه المعاينة.';
 
   @override
   String get uiWelcomeSubtitle => 'أفكارك مترابطة. اسأل ملاحظاتك عن أي شيء.';
@@ -2695,7 +2796,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get uxCaptureDetails => 'عن الصوت والملفات';
 
   @override
-  String get uxCaptureHint => 'راجع النص الصوتي قبل الحفظ. ملفات PDF تفضل على الجهاز ده.';
+  String get uxCaptureHint =>
+      'راجع النص الصوتي قبل الحفظ. ملفات PDF تفضل على الجهاز ده.';
 
   @override
   String get uxLocalPdf => 'PDF محلي';
@@ -2734,7 +2836,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get uxNoConversations => 'مفيش محادثات لسه';
 
   @override
-  String get uxProjectsHelp => 'اختار مساحة أفكارك. تقدر تنشئ مشروع وقت ما تحتاج.';
+  String get uxProjectsHelp =>
+      'اختار مساحة أفكارك. تقدر تنشئ مشروع وقت ما تحتاج.';
 
   @override
   String uxProjectContext(String name) {
@@ -2754,7 +2857,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get authRecoverySentHint => 'تم استلام طلب استعادة كلمة المرور.';
 
   @override
-  String get authVerifyHint => 'أكمل تأكيد البريد الإلكتروني للمتابعة إلى تسجيل الدخول.';
+  String get authVerifyHint =>
+      'أكمل تأكيد البريد الإلكتروني للمتابعة إلى تسجيل الدخول.';
 
   @override
   String get authResetHint => 'اكتب رمز الاستعادة وكلمة مرور جديدة.';
@@ -2790,19 +2894,23 @@ class AppLocalizationsAr extends AppLocalizations {
   String get apiVerifyHint => 'اكتب كود تأكيد البريد المكوّن من ٦ أرقام.';
 
   @override
-  String get apiResetHint => 'اكتب كود الاستعادة المكوّن من ٦ أرقام وكلمة مرور جديدة.';
+  String get apiResetHint =>
+      'اكتب كود الاستعادة المكوّن من ٦ أرقام وكلمة مرور جديدة.';
 
   @override
-  String get apiRecoveryAcknowledgment => 'لو الحساب مؤهل للاستعادة، راجع بريدك للحصول على كود من ٦ أرقام.';
+  String get apiRecoveryAcknowledgment =>
+      'لو الحساب مؤهل للاستعادة، راجع بريدك للحصول على كود من ٦ أرقام.';
 
   @override
-  String get apiCodeAcknowledgment => 'تم استلام الطلب. راجع بريدك للحصول على كود من ٦ أرقام إذا كان الحساب مؤهلًا.';
+  String get apiCodeAcknowledgment =>
+      'تم استلام الطلب. راجع بريدك للحصول على كود من ٦ أرقام إذا كان الحساب مؤهلًا.';
 
   @override
   String get apiVerified => 'تم تأكيد البريد. تقدر تسجّل الدخول دلوقتي.';
 
   @override
-  String get apiResetComplete => 'تم تغيير كلمة المرور. سجّل الدخول بالكلمة الجديدة.';
+  String get apiResetComplete =>
+      'تم تغيير كلمة المرور. سجّل الدخول بالكلمة الجديدة.';
 
   @override
   String get apiSignedOut => 'تم تسجيل الخروج.';
@@ -2811,28 +2919,34 @@ class AppLocalizationsAr extends AppLocalizations {
   String get apiTranscribe => 'تحويل التسجيل لنص';
 
   @override
-  String get apiInvalidCode => 'الكود غير صحيح أو لم يعد صالحًا. راجعه أو اطلب كودًا جديدًا.';
+  String get apiInvalidCode =>
+      'الكود غير صحيح أو لم يعد صالحًا. راجعه أو اطلب كودًا جديدًا.';
 
   @override
   String get apiInvalidEmail => 'راجع عنوان البريد الإلكتروني.';
 
   @override
-  String get authConnectionError => 'تعذّر الاتصال. راجع اتصال الإنترنت وحاول مرة أخرى.';
+  String get authConnectionError =>
+      'تعذّر الاتصال. راجع اتصال الإنترنت وحاول مرة أخرى.';
 
   @override
-  String get authTimeoutError => 'الخادم استغرق وقتًا طويلًا للرد. حاول بعد قليل.';
+  String get authTimeoutError =>
+      'الخادم استغرق وقتًا طويلًا للرد. حاول بعد قليل.';
 
   @override
-  String get authSecureConnectionError => 'تعذّر إنشاء اتصال آمن. راجع اتصالك وتاريخ الجهاز.';
+  String get authSecureConnectionError =>
+      'تعذّر إنشاء اتصال آمن. راجع اتصالك وتاريخ الجهاز.';
 
   @override
-  String get authServiceError => 'خدمة الحسابات غير متاحة مؤقتًا. حاول بعد قليل.';
+  String get authServiceError =>
+      'خدمة الحسابات غير متاحة مؤقتًا. حاول بعد قليل.';
 
   @override
   String get authResponseError => 'وصل رد غير متوقع من الخادم. حاول لاحقًا.';
 
   @override
-  String get authCredentialsError => 'البريد الإلكتروني أو كلمة المرور غير صحيحة. راجع بياناتك وحاول مرة أخرى.';
+  String get authCredentialsError =>
+      'البريد الإلكتروني أو كلمة المرور غير صحيحة. راجع بياناتك وحاول مرة أخرى.';
 
   @override
   String get authRequestError => 'تعذّر إكمال الطلب. حاول مرة أخرى.';
@@ -2951,7 +3065,19 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String rdLinks(int count, int links) {
-    return '$count نوتات · $links روابط';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count نوتات',
+      one: 'نوتة واحدة',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      links,
+      locale: localeName,
+      other: '$links روابط',
+      one: 'رابط واحد',
+    );
+    return '$_temp0 · $_temp1';
   }
 
   @override
@@ -3234,17 +3360,192 @@ class AppLocalizationsAr extends AppLocalizations {
   String get rdCheckConversation => 'راجع المحادثة';
 
   @override
-  String get rdReviewConversation => 'المحادثة اتحدّثت. راجع الرسائل قبل ما تبعت تاني.';
+  String get rdReviewConversation =>
+      'المحادثة اتحدّثت. راجع الرسائل قبل ما تبعت تاني.';
 
   @override
-  String get rdDraftFailed => 'تعذّر حفظ المسودة على جهازك. أعد المحاولة قبل الإغلاق.';
+  String get rdDraftFailed =>
+      'تعذّر حفظ المسودة على جهازك. أعد المحاولة قبل الإغلاق.';
 
   @override
   String get rdOnDevice => 'على هذا الجهاز';
 
   @override
-  String get googleIdentityError => 'تعذّر التحقق من حساب Google. حاول مرة أخرى.';
+  String get googleIdentityError =>
+      'تعذّر التحقق من حساب Google. حاول مرة أخرى.';
 
   @override
-  String get googleServiceError => 'تسجيل الدخول بـ Google غير متاح حاليًا. حاول مرة أخرى.';
+  String get googleServiceError =>
+      'تسجيل الدخول بـ Google غير متاح حاليًا. حاول مرة أخرى.';
+
+  @override
+  String get googleConfigError =>
+      'توقيع النسخة دي غير مصرح له بتسجيل الدخول بـ Google. استخدم نسخة Release الموقعة (com.fikra.app) أو سجّل بصمة SHA-1 للنسخة الحالية.';
+
+  @override
+  String get laptopSttTitle => 'التفريغ المحلي (اللاب)';
+
+  @override
+  String get laptopSttSubtitle =>
+      'بث لحظي عربي وإنجليزي عبر USB adb reverse أو شبكة Wi-Fi (Cohere 2 Nano + تحسين بـ Cohere Arabic 2B).';
+
+  @override
+  String get rdPinnedTab => 'مثبتة';
+
+  @override
+  String get rdIdeasTab => 'أفكار';
+
+  @override
+  String get rdClearDraft => 'مسح المسودة؟';
+
+  @override
+  String get rdClearDraftBody =>
+      'هيمسح العنوان ومحتوى النوتة الحالية، وتقدر تعمل تراجع بعدها مباشرة.';
+
+  @override
+  String get rdClearAction => 'مسح';
+
+  @override
+  String get rdStartOver => 'البدء من جديد';
+
+  @override
+  String get rdPreferencesSection => 'التفضيلات';
+
+  @override
+  String get rdWorkspaceVoiceSection => 'مساحة العمل والصوت';
+
+  @override
+  String get rdAccountSection => 'الحساب';
+
+  @override
+  String get rdLinkedNodes => 'مرتبطة';
+
+  @override
+  String get rdUnlinkedNodes => 'غير مرتبطة';
+
+  @override
+  String get rdWriteRelatedNote => 'اكتب نوتة مرتبطة';
+
+  @override
+  String get rdCopyAnswer => 'نسخ الإجابة';
+
+  @override
+  String get rdSynced => 'متزامن';
+
+  @override
+  String get rdBrandWordmark => 'فِكرة';
+
+  @override
+  String get laptopSttLanCommand =>
+      'شغّل على اللاب: ./tools/local_stt_server/start.sh --lan';
+
+  @override
+  String get sttEngineTitle => 'محرك الصوت للنوتة دي';
+
+  @override
+  String get sttCloudDesc =>
+      'بيستخدم API فِكرة السحابي (60 ثانية كحد أقصى، ويشتغل في أي مكان من غير اللاب).';
+
+  @override
+  String get sttLocalModelMode => 'وضع الموديل المحلي';
+
+  @override
+  String get authGoogleHint => 'بدون إدخال إيميل أو كلمة مرور';
+
+  @override
+  String get apiSpamHint =>
+      'راجع مجلد الرسائل غير المرغوب فيها إذا لم يصلك الكود.';
+
+  @override
+  String get apiChangeEmail => 'تغيير الإيميل';
+
+  @override
+  String get rdManage => 'إدارة';
+
+  @override
+  String get rdMapLegend => 'خط متصل: رابط مباشر · نقطة: وسم';
+
+  @override
+  String get rdNoLinksHeading => 'لا توجد نوتات مرتبطة بعد';
+
+  @override
+  String get rdStat1Single => 'نوتة';
+
+  @override
+  String get rdStat2Single => 'رابط';
+
+  @override
+  String get rdEdit => 'تعديل';
+
+  @override
+  String get rdAboutFikrah => 'عن فِكرة';
+
+  @override
+  String get rdVersionLabel => 'الإصدار 1.2 · Warm Editorial';
+
+  @override
+  String get rdDefaultSpace => 'افتراضي';
+
+  @override
+  String get rdImportNotes => 'استيراد نوتاتك';
+
+  @override
+  String get rdDataBackupSection => 'البيانات والنسخ الاحتياطي';
+
+  @override
+  String get rdLangSub => 'لغة الواجهة واتجاه النص';
+
+  @override
+  String get rdThemeSub => 'فاتح أو داكن أو حسب الجهاز';
+
+  @override
+  String get rdProjectsSub => 'إدارة المساحات والتبديل بينها';
+
+  @override
+  String get rdExportSub => 'حفظ نوتات المشروع كملف JSON';
+
+  @override
+  String get rdImportSub => 'استرجاع النوتات من نسخة JSON';
+
+  @override
+  String rdImportedCount(int count) {
+    return 'تم استيراد $count ملاحظة';
+  }
+
+  @override
+  String get rdImportEmpty => 'لا توجد ملاحظات جديدة للاستيراد';
+
+  @override
+  String get rdImportInvalid => 'ملف النسخة الاحتياطية غير صالح';
+
+  @override
+  String get rdAudio => 'صوت';
+
+  @override
+  String get rdRecordClip => 'تسجيل';
+
+  @override
+  String get rdSaveClip => 'حفظ الصوت';
+
+  @override
+  String get rdVoiceNotePlaceholder =>
+      'ملاحظة صوتية — افتحها للاستماع أو التفريغ.';
+
+  @override
+  String get rdAudioRecordings => 'التسجيلات الصوتية';
+
+  @override
+  String get rdTranscribed => 'تم التفريغ';
+
+  @override
+  String get rdTranscriptAdded => 'تمت إضافة التفريغ للملاحظة';
+
+  @override
+  String get rdAddAudio => 'إضافة صوت';
+
+  @override
+  String get rdRecordVoiceMemo => 'تسجيل مقطع صوتي';
+
+  @override
+  String get rdImportAudioFile => 'استيراد ملف صوتي';
 }

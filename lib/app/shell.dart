@@ -95,7 +95,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     _lastBranch = shell.currentIndex;
     final hidden = MediaQuery.viewInsetsOf(context).bottom > 0 || shell.currentIndex == 0;
     final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
-    final inset = hidden ? 0.0 : ProductNavigation.barHeight(context) + 38 + safeBottom;
+    final inset = hidden ? 0.0 : ProductNavigation.barHeight(context) + safeBottom + 8;
     return Scaffold(
       // The active page owns keyboard resizing. Restoring MediaQuery below
       // this shell and resizing both scaffolds subtracts the IME twice.
@@ -123,12 +123,17 @@ class _AppShellState extends ConsumerState<AppShell> {
           ),
           if (!hidden)
             PositionedDirectional(
-              start: 14,
-              end: 14,
-              bottom: 22 + safeBottom,
+              start: 0,
+              end: 0,
+              bottom: 0,
               child: ProductNavigation(
                 branch: shell.currentIndex,
-                onSelect: (branch, reselect) => shell.goBranch(branch, initialLocation: reselect),
+                onSelect: (branch, reselect) {
+                  if (branch != shell.currentIndex) {
+                    ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+                  }
+                  shell.goBranch(branch, initialLocation: reselect);
+                },
               ),
             ),
         ],

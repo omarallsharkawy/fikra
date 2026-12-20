@@ -46,7 +46,11 @@ class _ProductAuthFeedbackState extends State<ProductAuthFeedback> {
       FailureCause.invalidResponse => l.authResponseError,
       null => switch (failure.kind) {
         FailureKind.unauthorized => failure.field == 'google' ? l.googleIdentityError : l.authCredentialsError,
-        FailureKind.unavailable => failure.field == 'google' ? l.googleServiceError : l.authServiceError,
+        FailureKind.unavailable => switch (failure.field) {
+          'google_config' => l.googleConfigError,
+          'google' => l.googleServiceError,
+          _ => l.authServiceError,
+        },
         FailureKind.uncertain => l.authRequestError,
         FailureKind.validation => switch (failure.field) {
           'email' => l.apiInvalidEmail,

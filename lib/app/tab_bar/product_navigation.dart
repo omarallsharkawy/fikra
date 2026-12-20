@@ -1,20 +1,20 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 
 import '../../core/theme/redesign_tokens.dart';
 import '../../core/widgets/redesign_widgets.dart';
 import '../../l10n/localizations.dart';
 
-/// Owner-approved floating glass variant, preserving existing branch identities.
+/// Stitch v2 Warm Editorial Paper / Espresso Ink 100% opaque docked bottom bar
+/// with a smooth sliding olive highlight pill and centered inline `+` button.
 class ProductNavigation extends StatefulWidget {
   const ProductNavigation({super.key, required this.branch, required this.onSelect, this.hidden = false});
   final int branch;
   final bool hidden;
   final void Function(int branch, bool reselect) onSelect;
+
   static double barHeight(BuildContext c) {
     final scale = MediaQuery.textScalerOf(c).scale(1);
-    return scale <= 1 ? 68 : (44 + 26 * scale).clamp(68.0, 96.0);
+    return scale <= 1 ? 66 : (44 + 24 * scale).clamp(66.0, 92.0);
   }
 
   @override
@@ -23,6 +23,7 @@ class ProductNavigation extends StatefulWidget {
 
 class _ProductNavigationState extends State<ProductNavigation> {
   int? _pressed;
+
   @override
   Widget build(BuildContext context) {
     if (widget.hidden) return const SizedBox.shrink();
@@ -30,174 +31,147 @@ class _ProductNavigationState extends State<ProductNavigation> {
     final reduced = MediaQuery.disableAnimationsOf(context);
     final motion = reduced ? Duration.zero : const Duration(milliseconds: 320);
     final height = ProductNavigation.barHeight(context);
-    return LayoutBuilder(
-      builder: (context, box) {
-        final width = (box.maxWidth - 14 - 68) / 4;
-        final selected = switch (widget.branch) {
-          1 => 0,
-          2 => 1,
-          3 => 3,
-          4 => 4,
-          _ => -1,
-        };
-        double offset(int index) => index < 2 ? index * width : 2 * width + 68 + (index - 3) * width;
-        final x = selected < 0 ? 0.0 : 7 + offset(selected);
-        Widget tab(int id, int index, String label, String icon) => Expanded(
-          child: Semantics(
-            selected: widget.branch == id,
-            button: true,
-            label: label,
-            excludeSemantics: true,
-            onTap: () => widget.onSelect(id, widget.branch == id),
-            child: Tooltip(
-              message: label,
-              child: InkWell(
-                key: ValueKey('nav-$index'),
-                borderRadius: BorderRadius.circular(24),
-                onTap: () => widget.onSelect(id, widget.branch == id),
-                onTapDown: (_) => setState(() => _pressed = id),
-                onTapCancel: () => setState(() => _pressed = null),
-                onTapUp: (_) => setState(() => _pressed = null),
-                child: AnimatedScale(
-                  scale: _pressed == id ? 0.94 : 1,
-                  duration: reduced ? Duration.zero : const Duration(milliseconds: 180),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minWidth: 44, minHeight: height - 14),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        TweenAnimationBuilder<double>(
-                          tween: Tween(end: widget.branch == id ? -2 : 0),
-                          duration: motion,
-                          curve: const Cubic(.2, .9, .2, 1),
-                          builder: (_, value, child) => Transform.translate(offset: Offset(0, value), child: child),
-                          child: RdIcon(icon, color: widget.branch == id ? c.purple : c.muted),
-                        ),
-                        const SizedBox(height: 2),
-                        RdText(
-                          label,
-                          size: 11.5,
-                          height: 1.2,
-                          weight: widget.branch == id ? FontWeight.w600 : FontWeight.w400,
-                          color: widget.branch == id ? c.text : c.muted,
-                          align: TextAlign.center,
-                          lines: 1,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-        final barContent = DecoratedBox(
-          decoration: BoxDecoration(
-            color: c.surface.withValues(alpha: reduced ? .94 : .66),
-            borderRadius: BorderRadius.circular(32),
-            border: Border.all(color: Colors.white.withValues(alpha: c.dark ? 0.13 : 0.8)),
-          ),
-          child: Stack(
-            children: [
-              if (selected >= 0)
-                AnimatedPositionedDirectional(
-                  duration: motion,
-                  curve: const Cubic(.2, .9, .2, 1),
-                  start: x,
-                  top: 9,
-                  width: width - 4,
-                  height: height - 20,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: c.purpleSoft,
-                      borderRadius: BorderRadius.circular(22),
-                    ),
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
-                child: Row(
-                  key: const ValueKey('product-navigation'),
-                  children: [
-                    tab(1, 0, context.l10n.rdHome, 'home'),
-                    tab(2, 1, context.l10n.rdMap, 'map'),
-                    const SizedBox(width: 68),
-                    tab(3, 2, context.l10n.rdAsk, 'ask'),
-                    tab(4, 3, context.l10n.rdMe, 'me'),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-        return RepaintBoundary(
+    final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
+    final activeAccent = c.dark ? c.limeBright : c.lime;
+    final innerH = height - 10;
+
+    return RepaintBoundary(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.bg,
+          border: Border(top: BorderSide(color: c.line)),
+        ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(8, 5, 8, 5 + safeBottom),
           child: SizedBox(
-            height: height + 16,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                PositionedDirectional(
-                  start: 0,
-                  end: 0,
-                  bottom: 0,
-                  height: height,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(32),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: c.dark ? 0.38 : 0.14),
-                          offset: const Offset(0, 8),
-                          blurRadius: 24,
-                        ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(32),
-                      child: reduced
-                          ? barContent
-                          : BackdropFilter(
-                              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                              child: barContent,
+            height: innerH,
+            child: LayoutBuilder(
+              builder: (context, box) {
+                const centerSlot = 58.0;
+                final tabWidth = (box.maxWidth - centerSlot) / 4;
+                final selected = switch (widget.branch) {
+                  1 => 0,
+                  2 => 1,
+                  3 => 3,
+                  4 => 4,
+                  _ => -1,
+                };
+                double offsetFor(int index) =>
+                    index < 2 ? index * tabWidth : 2 * tabWidth + centerSlot + (index - 3) * tabWidth;
+                final pillStart = selected < 0 ? 0.0 : offsetFor(selected) + 6;
+                final pillW = (tabWidth - 12).clamp(24.0, 88.0);
+
+                Widget tab(int id, int index, String label, String icon) {
+                  final isSelected = widget.branch == id;
+                  return Expanded(
+                    child: Semantics(
+                      selected: isSelected,
+                      button: true,
+                      label: label,
+                      excludeSemantics: true,
+                      onTap: () => widget.onSelect(id, isSelected),
+                      child: Tooltip(
+                        message: label,
+                        child: InkWell(
+                          key: ValueKey('nav-$index'),
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () => widget.onSelect(id, isSelected),
+                          onTapDown: (_) => setState(() => _pressed = id),
+                          onTapCancel: () => setState(() => _pressed = null),
+                          onTapUp: (_) => setState(() => _pressed = null),
+                          child: AnimatedScale(
+                            scale: _pressed == id ? 0.93 : 1,
+                            duration: reduced ? Duration.zero : const Duration(milliseconds: 140),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(minWidth: 44, minHeight: innerH),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  RdIcon(icon, size: 20, color: isSelected ? activeAccent : c.muted),
+                                  const SizedBox(height: 3),
+                                  RdText(
+                                    label,
+                                    size: 11,
+                                    height: 1.15,
+                                    weight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                    color: isSelected ? activeAccent : c.muted,
+                                    align: TextAlign.center,
+                                    lines: 1,
+                                  ),
+                                ],
+                              ),
                             ),
-                    ),
-                  ),
-                ),
-              Positioned(
-                top: 3,
-                left: (box.maxWidth - 56) / 2,
-                child: AnimatedScale(
-                  scale: _pressed == 0 ? 0.94 : 1,
-                  duration: reduced ? Duration.zero : const Duration(milliseconds: 180),
-                  child: Material(
-                    color: c.purple,
-                    borderRadius: BorderRadius.circular(20),
-                    elevation: 4,
-                    shadowColor: Colors.black.withValues(alpha: .2),
-                    child: InkWell(
-                      key: const ValueKey('nav-add'),
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () => widget.onSelect(0, widget.branch == 0),
-                      onTapDown: (_) => setState(() => _pressed = 0),
-                      onTapUp: (_) => setState(() => _pressed = null),
-                      onTapCancel: () => setState(() => _pressed = null),
-                      child: SizedBox.square(
-                        dimension: 56,
-                        child: Semantics(
-                          button: true,
-                          label: context.l10n.rdStart,
-                          child: Center(child: RdIcon('plus', size: 24, color: c.dark ? c.bg : Colors.white)),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-              ),
-            ],
+                  );
+                }
+
+                return Stack(
+                  children: [
+                    if (selected >= 0)
+                      AnimatedPositionedDirectional(
+                        duration: motion,
+                        curve: const Cubic(.2, .9, .2, 1),
+                        start: pillStart,
+                        top: 4,
+                        width: pillW,
+                        height: (innerH - 8).clamp(32.0, 76.0),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: activeAccent.withValues(alpha: c.dark ? 0.14 : 0.10),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                      ),
+                    Row(
+                      key: const ValueKey('product-navigation'),
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        tab(1, 0, context.l10n.rdHome, 'home'),
+                        tab(2, 1, context.l10n.rdMap, 'map'),
+                        SizedBox(
+                          width: centerSlot,
+                          child: Center(
+                            child: AnimatedScale(
+                              scale: _pressed == 0 ? 0.92 : 1,
+                              duration: reduced ? Duration.zero : const Duration(milliseconds: 140),
+                              child: Material(
+                                color: c.lime,
+                                shape: const CircleBorder(),
+                                elevation: 0,
+                                child: InkWell(
+                                  key: const ValueKey('nav-add'),
+                                  customBorder: const CircleBorder(),
+                                  onTap: () => widget.onSelect(0, widget.branch == 0),
+                                  onTapDown: (_) => setState(() => _pressed = 0),
+                                  onTapUp: (_) => setState(() => _pressed = null),
+                                  onTapCancel: () => setState(() => _pressed = null),
+                                  child: SizedBox.square(
+                                    dimension: 46,
+                                    child: Semantics(
+                                      button: true,
+                                      label: context.l10n.rdStart,
+                                      child: Center(child: RdIcon('plus', size: 22, color: c.onLime)),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        tab(3, 2, context.l10n.rdAsk, 'ask'),
+                        tab(4, 3, context.l10n.rdMe, 'me'),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
-        );
-      },
+      ),
     );
   }
 }
