@@ -38,10 +38,13 @@ class ProductNotesScreen extends ConsumerStatefulWidget {
   ConsumerState<ProductNotesScreen> createState() => _ProductNotesScreenState();
 }
 
+enum _NotesTab { all, pinned, ideas }
+
 class _ProductNotesScreenState extends ConsumerState<ProductNotesScreen> {
   final ScrollController _scrollController = ScrollController();
   Timer? _search;
   bool _promptScheduled = false, _showPrompt = false;
+  _NotesTab _tab = _NotesTab.all;
 
   @override
   void initState() {
@@ -147,6 +150,8 @@ class _ProductNotesScreenState extends ConsumerState<ProductNotesScreen> {
                         if (!empty)
                           _NotesSearchControls(
                             runtime: r,
+                            activeTab: _tab,
+                            onTabSelected: (t) => setState(() => _tab = t),
                             selectedTag: activeTag,
                             onTagSelected: (id) => ref.read(notesTagFilterProvider.notifier).select(id),
                             onChanged: (v) => _runSearch(r, v, immediate: false),
@@ -194,7 +199,14 @@ class _ProductNotesScreenState extends ConsumerState<ProductNotesScreen> {
       ];
     }
 
-    final visibleNotes = [for (final note in w.notes) if (visible(note.id)) note];
+    final visibleNotes = [
+      for (final note in w.notes)
+        if (visible(note.id) &&
+            (_tab == _NotesTab.all ||
+                (_tab == _NotesTab.pinned && note.isFavorite) ||
+                (_tab == _NotesTab.ideas && !note.isFavorite)))
+          note,
+    ];
     final paged = visibleNotes.take(pageLimit);
     final today = <KnowledgeNote>[], earlier = <KnowledgeNote>[];
     final now = DateTime.now();
@@ -209,7 +221,7 @@ class _ProductNotesScreenState extends ConsumerState<ProductNotesScreen> {
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsetsDirectional.fromSTEB(2, top, 2, 8),
-              child: RdText(label, size: 13, color: context.rd.muted),
+              child: RdText(label, size: 12.5, weight: FontWeight.w600, color: context.rd.muted),
             ),
           ),
           SliverList.builder(
@@ -222,6 +234,7 @@ class _ProductNotesScreenState extends ConsumerState<ProductNotesScreen> {
                 note.id,
                 note.title,
                 note.content,
+                createdAt: note.createdAt,
                 processing: note.processing.pending,
                 favorite: note.isFavorite,
               );
@@ -237,6 +250,7 @@ class _ProductNotesScreenState extends ConsumerState<ProductNotesScreen> {
     String id,
     String? title,
     String content, {
+    DateTime? createdAt,
     bool processing = false,
     bool favorite = false,
   }) => ProductIdeaCard(
@@ -244,6 +258,7 @@ class _ProductNotesScreenState extends ConsumerState<ProductNotesScreen> {
     title: rdNoteTitle(context, title, content),
     content: content,
     tags: r.tags.forNote(id),
+    createdAt: createdAt,
     processing: processing,
     favorite: favorite,
     onOpen: () => context.push('/note/$id'),
@@ -318,12 +333,16 @@ class _NotesEmptyState extends StatelessWidget {
 class _NotesSearchControls extends StatelessWidget {
   const _NotesSearchControls({
     required this.runtime,
+    required this.activeTab,
+    required this.onTabSelected,
     required this.selectedTag,
     required this.onTagSelected,
     required this.onChanged,
     required this.onSubmitted,
   });
   final ProductRuntime runtime;
+  final _NotesTab activeTab;
+  final ValueChanged<_NotesTab> onTabSelected;
   final String? selectedTag;
   final ValueChanged<String?> onTagSelected;
   final ValueChanged<String> onChanged, onSubmitted;
@@ -331,6 +350,11 @@ class _NotesSearchControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = runtime.workspace, l = context.l10n;
+    final tabs = <(_NotesTab, String)>[
+      (_NotesTab.all, l.rdAll),
+      (_NotesTab.pinned, l.rdPinnedTab),
+      (_NotesTab.ideas, l.rdIdeasTab),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -341,18 +365,55 @@ class _NotesSearchControls extends StatelessWidget {
           onChanged: onChanged,
           onSubmitted: onSubmitted,
         ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.only(top: 2),
+        DecoratedBox(
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.rd.line))),
           child: Row(
-            spacing: 8,
+            spacing: 16,
             children: [
-              RdChip(l.rdAll, selected: selectedTag == null, onPressed: () => onTagSelected(null)),
-              for (final t in runtime.tags.tags)
-                RdChip(t.label, selected: selectedTag == t.id, onPressed: () => onTagSelected(t.id)),
+              for (final (tab, label) in tabs)
+                InkWell(
+                  key: ValueKey('notes-tab-${tab.name}'),
+                  onTap: () {
+                    onTabSelected(tab);
+                    if (tab == _NotesTab.all) onTagSelected(null);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: activeTab == tab && selectedTag == null ? context.rd.lime : Colors.transparent,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    child: RdText(
+                      label,
+                      size: 13.5,
+                      weight: activeTab == tab ? FontWeight.w700 : FontWeight.w500,
+                      color: activeTab == tab ? context.rd.text : context.rd.muted,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
+        if (runtime.tags.tags.isNotEmpty)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(
+              spacing: 8,
+              children: [
+                for (final t in runtime.tags.tags)
+                  RdChip(
+                    t.label,
+                    selected: selectedTag == t.id,
+                    onPressed: () => onTagSelected(selectedTag == t.id ? null : t.id),
+                  ),
+              ],
+            ),
+          ),
         if (w.searchFailure != null) ProductFailureView(w.searchFailure!, onRetry: () => w.search(w.query)),
         if (w.searching)
           const Padding(

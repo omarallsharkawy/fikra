@@ -71,7 +71,7 @@ class _ProductNavigationState extends State<ProductNavigation> {
                           duration: motion,
                           curve: const Cubic(.2, .9, .2, 1),
                           builder: (_, value, child) => Transform.translate(offset: Offset(0, value), child: child),
-                          child: RdIcon(icon, color: widget.branch == id ? c.purple : c.muted),
+                          child: RdIcon(icon, color: widget.branch == id ? c.lime : c.muted),
                         ),
                         const SizedBox(height: 2),
                         RdText(
@@ -109,7 +109,7 @@ class _ProductNavigationState extends State<ProductNavigation> {
                   height: height - 20,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: c.purpleSoft,
+                      color: c.lime.withValues(alpha: c.dark ? 0.16 : 0.12),
                       borderRadius: BorderRadius.circular(22),
                     ),
                   ),
@@ -170,10 +170,10 @@ class _ProductNavigationState extends State<ProductNavigation> {
                   scale: _pressed == 0 ? 0.94 : 1,
                   duration: reduced ? Duration.zero : const Duration(milliseconds: 180),
                   child: Material(
-                    color: c.purple,
+                    color: c.lime,
                     borderRadius: BorderRadius.circular(20),
                     elevation: 4,
-                    shadowColor: Colors.black.withValues(alpha: .2),
+                    shadowColor: Colors.black.withValues(alpha: .22),
                     child: InkWell(
                       key: const ValueKey('nav-add'),
                       borderRadius: BorderRadius.circular(20),
@@ -186,7 +186,7 @@ class _ProductNavigationState extends State<ProductNavigation> {
                         child: Semantics(
                           button: true,
                           label: context.l10n.rdStart,
-                          child: Center(child: RdIcon('plus', size: 24, color: c.dark ? c.bg : Colors.white)),
+                          child: Center(child: RdIcon('plus', size: 24, color: c.onLime)),
                         ),
                       ),
                     ),

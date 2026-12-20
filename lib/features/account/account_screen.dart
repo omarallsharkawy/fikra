@@ -119,7 +119,10 @@ class _ProductAccountScreenState extends State<ProductAccountScreen> {
               r.profile.clearFailure();
               s.show(s.stage);
             },
-            onGoogle: () => _submit(() => s.googleWith(googleIdentity)),
+            onGoogle: () {
+              FocusScope.of(context).unfocus();
+              s.googleWith(googleIdentity);
+            },
           )
         else
           _AuthFormStep(
@@ -166,7 +169,10 @@ class _ProductAccountScreenState extends State<ProductAccountScreen> {
               s.show(SessionStage.unauthenticated);
             },
             onAuthenticate: authenticate,
-            onGoogle: () => _submit(() => s.googleWith(googleIdentity)),
+            onGoogle: () {
+              FocusScope.of(context).unfocus();
+              s.googleWith(googleIdentity);
+            },
             onToggleMode: () {
               _screen(register: !_register);
               r.profile.clearFailure();

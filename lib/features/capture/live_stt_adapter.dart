@@ -26,6 +26,7 @@ class LaptopLiveAudioBridge {
   Future<void> start(
     String serverUrl, {
     String mode = 'hybrid',
+    String token = '',
     required void Function(LiveSttEvent event) onEvent,
   }) async {
     final status = await permission();
@@ -35,9 +36,12 @@ class LaptopLiveAudioBridge {
     if (!status.isGranted) {
       throw const ProductFailure(FailureKind.validation, field: 'microphone');
     }
-    final transport = await client.openLive(serverUrl, mode: mode);
+    final transport = await client.openLive(serverUrl, mode: mode, token: token);
     _transport = transport;
-    _evtSub = transport.events.listen(onEvent);
+    _evtSub = transport.events.listen(
+      onEvent,
+      onDone: () => onEvent(const LiveSttError('socket_closed', 'Connection dropped.')),
+    );
 
     final recorder = _recorder ??= _createRecorder();
     final stream = await recorder.startStream(

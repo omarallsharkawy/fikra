@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 
 import '../api/api_client.dart';
 import '../models.dart';
@@ -17,6 +18,8 @@ class LaptopSttStatus {
     required this.refineModelReady,
     required this.vadReady,
     this.vramFreeMb,
+    this.lanEnabled = false,
+    this.authRequired = false,
     this.warnings = const [],
   });
 
@@ -28,6 +31,8 @@ class LaptopSttStatus {
     refineModelReady: json['refine_model_ready'] as bool? ?? false,
     vadReady: json['vad_model_ready'] as bool? ?? false,
     vramFreeMb: (json['vram_free_mb'] as num?)?.toInt(),
+    lanEnabled: json['lan_enabled'] as bool? ?? false,
+    authRequired: json['auth_required'] as bool? ?? false,
     warnings: [for (final item in (json['warnings'] as List? ?? const [])) if (item is String) item],
   );
 
@@ -38,6 +43,8 @@ class LaptopSttStatus {
   final bool refineModelReady;
   final bool vadReady;
   final int? vramFreeMb;
+  final bool lanEnabled;
+  final bool authRequired;
   final List<String> warnings;
 }
 
@@ -107,15 +114,27 @@ class LaptopSttClient {
 
   final Dio _dio;
 
-  /// Validates that cleartext HTTP is used strictly for loopback (`127.0.0.1` / `localhost`).
-  static Uri normalizeEndpoint(String raw) {
+  static bool _isPrivateLanHost(String host) {
+    final parts = host.split('.');
+    if (parts.length != 4) return false;
+    final nums = parts.map(int.tryParse).toList();
+    if (nums.any((n) => n == null || n < 0 || n > 255)) return false;
+    final a = nums[0]!, b = nums[1]!;
+    return a == 10 || (a == 192 && b == 168) || (a == 172 && b >= 16 && b <= 31);
+  }
+
+  /// Validates that cleartext HTTP is used strictly for loopback (or RFC-1918 LAN in non-release builds).
+  static Uri normalizeEndpoint(String raw, {bool allowPrivateLan = !kReleaseMode}) {
     final uri = Uri.tryParse(raw.trim());
     if (uri == null || uri.host.isEmpty || (uri.scheme != 'http' && uri.scheme != 'https')) {
-      throw const FormatException('Enter a valid http://127.0.0.1:8765 or https:// URL.');
+      throw const FormatException('Enter a valid http://127.0.0.1:8765, private LAN IP, or https:// URL.');
     }
     final isLoopback = uri.host == '127.0.0.1' || uri.host == 'localhost' || uri.host == '::1';
-    if (uri.scheme == 'http' && !isLoopback) {
-      throw const FormatException('HTTP is only allowed for 127.0.0.1 / localhost (adb reverse). Use HTTPS otherwise.');
+    final isAllowedLan = allowPrivateLan && _isPrivateLanHost(uri.host);
+    if (uri.scheme == 'http' && !isLoopback && !isAllowedLan) {
+      throw const FormatException(
+        'HTTP is only allowed for 127.0.0.1 / localhost (or private Wi-Fi LAN in dev/profile builds). Use HTTPS otherwise.',
+      );
     }
     return uri;
   }
@@ -135,13 +154,17 @@ class LaptopSttClient {
     }
   }
 
-  Future<LaptopSttTransport> openLive(String rawUrl, {String mode = 'hybrid'}) async {
+  Future<LaptopSttTransport> openLive(String rawUrl, {String mode = 'hybrid', String token = ''}) async {
     final base = normalizeEndpoint(rawUrl);
     final wsScheme = base.scheme == 'https' ? 'wss' : 'ws';
+    final params = <String, String>{
+      'mode': mode,
+      if (token.trim().isNotEmpty) 'token': token.trim(),
+    };
     final wsUri = base.replace(
       scheme: wsScheme,
       path: '/ws/live',
-      queryParameters: {'mode': mode},
+      queryParameters: params,
     );
     final socket = await WebSocket.connect(wsUri.toString()).timeout(const Duration(seconds: 6));
     return _WebSocketSttTransport(socket);
@@ -152,6 +175,7 @@ class LaptopSttClient {
     String rawUrl,
     RecordedClip clip, {
     String mode = 'hybrid',
+    String token = '',
     CancelToken? cancelToken,
     void Function(int done, int total, String partial)? onProgress,
   }) async {
@@ -160,6 +184,10 @@ class LaptopSttClient {
     final form = FormData.fromMap({
       'file': await MultipartFile.fromFile(file.path, filename: file.uri.pathSegments.last),
     });
+    final headers = <String, String>{
+      'Accept': 'text/event-stream',
+      if (token.trim().isNotEmpty) 'X-Fikrah-Token': token.trim(),
+    };
     try {
       final response = await _dio.post<ResponseBody>(
         base.resolve('/v1/transcriptions').replace(queryParameters: {'mode': mode}).toString(),
@@ -167,7 +195,7 @@ class LaptopSttClient {
         cancelToken: cancelToken,
         options: Options(
           responseType: ResponseType.stream,
-          headers: const {'Accept': 'text/event-stream'},
+          headers: headers,
         ),
       );
       final body = response.data;

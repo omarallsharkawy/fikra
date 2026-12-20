@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/format.dart';
 import '../../core/theme/redesign_tokens.dart';
 import '../../core/widgets/redesign_widgets.dart';
 import '../../l10n/localizations.dart';
@@ -12,37 +13,57 @@ class ProductIdeaCard extends StatelessWidget {
     required this.content,
     required this.onOpen,
     this.tags = const [],
+    this.createdAt,
     this.processing = false,
     this.favorite = false,
   });
   final String title, content;
   final VoidCallback onOpen;
   final List<LocalTag> tags;
+  final DateTime? createdAt;
   final bool processing;
   final bool favorite;
   @override
-  Widget build(BuildContext context) => RdCard(
-    onTap: onOpen,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          spacing: 6,
-          children: [
-            if (favorite) Icon(Icons.star_rounded, size: 16, color: context.rd.purple),
-            Expanded(child: RdText(title, weight: FontWeight.w600)),
-            if (processing) ProcessingDot(label: context.l10n.rdProc),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: 2, bottom: 8),
-          child: RdText(content, size: 13.5, color: context.rd.muted, lines: 2),
-        ),
-        if (tags.isNotEmpty)
-          Wrap(spacing: 6, runSpacing: 6, children: [for (final t in tags.take(3)) RdChip(t.label, small: true)]),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final metaParts = <String>[
+      if (createdAt != null)
+        DateUtils.isSameDay(createdAt!.toLocal(), DateTime.now())
+            ? Fmt.time(l, createdAt!.toLocal())
+            : Fmt.date(l, createdAt!.toLocal()),
+      if (favorite) l.rdPinnedTab,
+      for (final t in tags.take(2)) t.label,
+    ];
+    return RdCard(
+      onTap: onOpen,
+      padding: 11,
+      margin: 7,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            spacing: 6,
+            children: [
+              if (favorite) Icon(Icons.push_pin_rounded, size: 15, color: context.rd.lime),
+              Expanded(child: RdText(title, size: 15, weight: FontWeight.w600, lines: 1)),
+              if (processing) ProcessingDot(label: l.rdProc),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 2, bottom: 5),
+            child: RdText(content, size: 13.5, color: context.rd.muted, lines: 2, height: 1.42),
+          ),
+          if (metaParts.isNotEmpty)
+            RdText(
+              metaParts.join(' · '),
+              size: 11.5,
+              color: context.rd.muted,
+              lines: 1,
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class ProcessingDot extends StatefulWidget {

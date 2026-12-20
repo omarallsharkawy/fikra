@@ -39,6 +39,11 @@ class LaptopLiveDictationController extends ChangeNotifier {
   int chunkDone = 0;
   int chunkTotal = 0;
   final Map<int, String> _segments = {};
+  String _preservedPrefix = '';
+  String _lastUrl = '';
+  String _lastMode = 'hybrid';
+  String _lastToken = '';
+  int _reconnectAttempts = 0;
 
   bool get active =>
       phase == LaptopDictationPhase.connecting ||
@@ -47,6 +52,20 @@ class LaptopLiveDictationController extends ChangeNotifier {
       phase == LaptopDictationPhase.uploading;
 
   String get fullPreviewText => '$committedText $tentativeText'.trim();
+
+  String _withPrefix(String text) {
+    final trimmed = text.trim();
+    if (_preservedPrefix.isEmpty) return trimmed;
+    if (trimmed.isEmpty) return _preservedPrefix;
+    return '$_preservedPrefix $trimmed';
+  }
+
+  String _describeDrop(String url) {
+    final isLoopback = url.contains('127.0.0.1') || url.contains('localhost');
+    return isLoopback
+        ? 'USB tunnel dropped — reconnect cable or run adb reverse tcp:8765 tcp:8765, or switch to Wi-Fi LAN.'
+        : 'Wi-Fi LAN connection dropped — verify same network, server --lan mode, and pairing token.';
+  }
 
   void toggleMinimized() {
     minimized = !minimized;
@@ -86,31 +105,34 @@ class LaptopLiveDictationController extends ChangeNotifier {
             if (entry.key < segmentId) entry.value,
         ].join(' ');
         final cur = [if (prev.isNotEmpty) prev, if (committed.isNotEmpty) committed].join(' ');
-        committedText = cur;
+        committedText = _withPrefix(cur);
         tentativeText = tentative;
         _emit();
       case LiveSttRefined(:final segmentId, :final text):
         if (text.trim().isNotEmpty) {
           _segments[segmentId] = text.trim();
         }
-        committedText = [
+        final joined = [
           for (final entry in (_segments.entries.toList()..sort((a, b) => a.key.compareTo(b.key))))
             entry.value,
         ].join(' ');
+        committedText = _withPrefix(joined);
         tentativeText = '';
         _emit();
       case LiveSttChunkProgress(:final done, :final total, :final text):
         chunkDone = done;
         chunkTotal = total;
         if (text.trim().isNotEmpty) {
-          committedText = text.trim();
+          committedText = _withPrefix(text);
           tentativeText = '';
         }
         _emit();
       case LiveSttFinal(:final text):
-        final merged = text.trim();
+        final merged = _withPrefix(text);
         committedText = merged;
         tentativeText = '';
+        _preservedPrefix = '';
+        _reconnectAttempts = 0;
         phase = LaptopDictationPhase.idle;
         errorMessage = null;
         chunkDone = 0;
@@ -122,10 +144,42 @@ class LaptopLiveDictationController extends ChangeNotifier {
         minimized = false;
         _emit();
         if (merged.isNotEmpty) cb?.call(merged);
-      case LiveSttError(:final message):
-        errorMessage = message;
-        phase = LaptopDictationPhase.error;
+      case LiveSttError(:final code, :final message):
+        if ((code == 'socket_closed' || code == 'socket_error') &&
+            (phase == LaptopDictationPhase.idle || phase == LaptopDictationPhase.error)) {
+          return;
+        }
+        if (code == 'socket_closed' &&
+            phase == LaptopDictationPhase.listening &&
+            _reconnectAttempts < 1 &&
+            _lastUrl.isNotEmpty &&
+            _onFinalCallback != null) {
+          _reconnectAttempts++;
+          _preservedPrefix = fullPreviewText;
+          _segments.clear();
+          tentativeText = '';
+          committedText = _preservedPrefix;
+          final oldBridge = _bridge;
+          _bridge = null;
+          if (oldBridge != null) unawaited(oldBridge.dispose());
+          unawaited(
+            startLive(
+              _lastUrl,
+              mode: _lastMode,
+              token: _lastToken,
+              keepPrefix: true,
+              onFinal: _onFinalCallback!,
+            ),
+          );
+          return;
+        }
+        final kept = fullPreviewText;
+        committedText = kept;
         tentativeText = '';
+        errorMessage = code == 'socket_closed' || code == 'socket_error'
+            ? _describeDrop(_lastUrl)
+            : message;
+        phase = LaptopDictationPhase.error;
         unawaited(_bridge?.cancel());
         _bridge = null;
         _emit();
@@ -142,11 +196,20 @@ class LaptopLiveDictationController extends ChangeNotifier {
   Future<void> startLive(
     String serverUrl, {
     String mode = 'hybrid',
+    String token = '',
+    bool keepPrefix = false,
     required void Function(String text) onFinal,
   }) async {
-    if (active) return;
+    if (active && !keepPrefix) return;
+    _lastUrl = serverUrl;
+    _lastMode = mode;
+    _lastToken = token;
     _segments.clear();
-    committedText = '';
+    if (!keepPrefix) {
+      _preservedPrefix = '';
+      _reconnectAttempts = 0;
+      committedText = '';
+    }
     tentativeText = '';
     errorMessage = null;
     minimized = false;
@@ -164,7 +227,7 @@ class LaptopLiveDictationController extends ChangeNotifier {
     );
     _bridge = bridge;
     try {
-      await bridge.start(serverUrl, mode: mode, onEvent: _handleEvent);
+      await bridge.start(serverUrl, mode: mode, token: token, onEvent: _handleEvent);
       if (_disposed) return;
       if (phase == LaptopDictationPhase.connecting) {
         phase = LaptopDictationPhase.listening;
@@ -177,7 +240,9 @@ class LaptopLiveDictationController extends ChangeNotifier {
           ? (error.field == 'microphone_settings'
                 ? 'Microphone permission blocked. Enable it in Settings.'
                 : 'Microphone permission is required.')
-          : 'Laptop STT unreachable. Start server & run adb reverse tcp:8765 tcp:8765.';
+          : error is FormatException
+          ? error.message
+          : _describeDrop(serverUrl);
       phase = LaptopDictationPhase.error;
       _emit();
     }
@@ -194,6 +259,7 @@ class LaptopLiveDictationController extends ChangeNotifier {
   Future<void> pickAudioAndTranscribe(
     String serverUrl, {
     String mode = 'hybrid',
+    String token = '',
     required void Function(String text) onFinal,
   }) async {
     if (active) return;
@@ -216,6 +282,7 @@ class LaptopLiveDictationController extends ChangeNotifier {
     };
 
     _segments.clear();
+    _preservedPrefix = '';
     committedText = '';
     tentativeText = '';
     errorMessage = null;
@@ -225,14 +292,15 @@ class LaptopLiveDictationController extends ChangeNotifier {
     phase = LaptopDictationPhase.uploading;
     _emit();
 
-    final token = CancelToken();
-    _uploadCancel = token;
+    final cancelToken = CancelToken();
+    _uploadCancel = cancelToken;
     try {
       final result = await client.transcribeFile(
         serverUrl,
         RecordedClip(file.path!, mime, Duration.zero),
         mode: mode,
-        cancelToken: token,
+        token: token,
+        cancelToken: cancelToken,
         onProgress: (done, total, partial) {
           if (_disposed) return;
           chunkDone = done;
@@ -253,7 +321,9 @@ class LaptopLiveDictationController extends ChangeNotifier {
       if (error is DioException && CancelToken.isCancel(error)) {
         phase = LaptopDictationPhase.idle;
       } else {
-        errorMessage = 'Audio transcription failed. Check laptop STT server & try again.';
+        errorMessage = error is FormatException
+            ? error.message
+            : 'Audio transcription failed. Check laptop STT server & pairing token.';
         phase = LaptopDictationPhase.error;
       }
       chunkDone = 0;
@@ -272,6 +342,8 @@ class LaptopLiveDictationController extends ChangeNotifier {
     _bridge = null;
     if (bridge != null) await bridge.dispose();
     phase = LaptopDictationPhase.idle;
+    _preservedPrefix = '';
+    _reconnectAttempts = 0;
     committedText = '';
     tentativeText = '';
     errorMessage = null;

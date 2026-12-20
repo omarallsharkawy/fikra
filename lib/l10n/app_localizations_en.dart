@@ -3313,9 +3313,73 @@ class AppLocalizationsEn extends AppLocalizations {
       'Google sign-in is unavailable right now. Please try again.';
 
   @override
+  String get googleConfigError =>
+      'Google sign-in is not authorized for this build signature. Use the signed release APK (com.fikra.app) or register this build SHA-1.';
+
+  @override
   String get laptopSttTitle => 'Local STT (Laptop)';
 
   @override
   String get laptopSttSubtitle =>
-      'Streams live Arabic+EN captions via USB adb reverse (Cohere 2 Nano + Cohere Arabic 2B refine).';
+      'Streams live Arabic+EN captions via USB adb reverse or Wi-Fi LAN (Cohere 2 Nano + Cohere Arabic 2B refine).';
+
+  @override
+  String get rdPinnedTab => 'Pinned';
+
+  @override
+  String get rdIdeasTab => 'Ideas';
+
+  @override
+  String get rdClearDraft => 'Clear draft?';
+
+  @override
+  String get rdClearDraftBody =>
+      'Removes the current title and note text. You can still Undo right after.';
+
+  @override
+  String get rdClearAction => 'Clear';
+
+  @override
+  String get rdStartOver => 'Start over';
+
+  @override
+  String get rdPreferencesSection => 'PREFERENCES';
+
+  @override
+  String get rdWorkspaceVoiceSection => 'WORKSPACE & VOICE';
+
+  @override
+  String get rdAccountSection => 'ACCOUNT';
+
+  @override
+  String get rdLinkedNodes => 'Linked';
+
+  @override
+  String get rdUnlinkedNodes => 'Unlinked';
+
+  @override
+  String get rdWriteRelatedNote => 'Write a related note';
+
+  @override
+  String get rdCopyAnswer => 'Copy answer';
+
+  @override
+  String get rdSynced => 'Synced';
+
+  @override
+  String get rdBrandWordmark => 'FIKRAH';
+
+  @override
+  String get laptopSttLanCommand =>
+      'Start on laptop: ./tools/local_stt_server/start.sh --lan';
+
+  @override
+  String get sttEngineTitle => 'Speech engine for this note';
+
+  @override
+  String get sttCloudDesc =>
+      'Uses the FIKRAH Cloud API (60s clip max, works anywhere without your laptop).';
+
+  @override
+  String get sttLocalModelMode => 'Local model mode';
 }

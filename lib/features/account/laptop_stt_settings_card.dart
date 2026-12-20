@@ -53,12 +53,14 @@ class _LaptopSttSheet extends ConsumerStatefulWidget {
 
 class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
   final TextEditingController _urlController = TextEditingController();
+  final TextEditingController _tokenController = TextEditingController();
   bool _syncedInitial = false;
   bool _testing = false;
   String? _statusLine;
   bool _statusOk = false;
   List<String> _readyBadges = const [];
   static const _adbReverseCmd = 'adb reverse tcp:8765 tcp:8765';
+  static const _defaultLanHint = 'http://192.168.1.4:8765';
 
   Future<void> _copyAdbCommand() async {
     await Clipboard.setData(const ClipboardData(text: _adbReverseCmd));
@@ -77,19 +79,39 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
   @override
   void dispose() {
     _urlController.dispose();
+    _tokenController.dispose();
     super.dispose();
+  }
+
+  Future<void> _switchTransport(bool lan) async {
+    final settings = ref.read(laptopSttSettingsProvider);
+    final nextUrl = lan
+        ? (settings.lanUrl.isNotEmpty ? settings.lanUrl : _defaultLanHint)
+        : ProductPreferencesStore.defaultLaptopSttUrl;
+    _urlController.text = nextUrl;
+    await ref.read(laptopSttSettingsProvider.notifier).saveUrl(
+      nextUrl,
+      lanUrl: lan ? nextUrl : settings.lanUrl,
+      token: _tokenController.text.trim(),
+    );
   }
 
   Future<void> _testConnection() async {
     final url = _urlController.text.trim().isEmpty
         ? ProductPreferencesStore.defaultLaptopSttUrl
         : _urlController.text.trim();
+    final token = _tokenController.text.trim();
+    final isLanUrl = url.contains('192.168.') || url.contains('10.') || RegExp(r'://172\.(1[6-9]|2\d|3[0-1])\.').hasMatch(url);
     setState(() {
       _testing = true;
       _statusLine = null;
     });
     try {
-      await ref.read(laptopSttSettingsProvider.notifier).saveUrl(url);
+      await ref.read(laptopSttSettingsProvider.notifier).saveUrl(
+        url,
+        lanUrl: isLanUrl ? url : null,
+        token: token,
+      );
       final status = await ref.read(laptopSttClientProvider).health(url);
       if (!mounted) return;
       final vram = status.vramFreeMb == null ? '' : ' · ${status.vramFreeMb} MiB free VRAM';
@@ -97,11 +119,14 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
         if (status.liveModelReady) 'Nano · ${status.liveDevice.toUpperCase()}',
         if (status.refineModelReady) 'Cohere-2B · ${status.refineDevice.toUpperCase()}',
         if (status.vadReady) 'Silero VAD',
+        if (status.lanEnabled) 'Wi-Fi LAN',
+        if (status.authRequired) 'Token ON',
       ];
+      final tokenWarning = status.authRequired && token.isEmpty ? ' (enter pairing token!)' : '';
       setState(() {
-        _statusOk = status.ok;
+        _statusOk = status.ok && !(status.authRequired && token.isEmpty);
         _readyBadges = badges;
-        _statusLine = status.ok ? 'Connected$vram' : 'Server online, check models/ffmpeg';
+        _statusLine = status.ok ? 'Connected$vram$tokenWarning' : 'Server online, check models/ffmpeg';
       });
     } on FormatException catch (e) {
       if (!mounted) return;
@@ -115,7 +140,9 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
       setState(() {
         _statusOk = false;
         _readyBadges = const [];
-        _statusLine = 'Unreachable. Start server & run adb reverse.';
+        _statusLine = isLanUrl
+            ? 'Unreachable over Wi-Fi. Run start.sh --lan and check phone Wi-Fi.'
+            : 'Unreachable over USB. Run start.sh & adb reverse tcp:8765 tcp:8765.';
       });
     } finally {
       if (mounted) setState(() => _testing = false);
@@ -128,61 +155,90 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
     if (!_syncedInitial) {
       _syncedInitial = true;
       _urlController.text = settings.url;
+      _tokenController.text = settings.token;
     }
+    final isLan = settings.isLan;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-          RdText(context.l10n.laptopSttTitle, size: 17, weight: FontWeight.w700),
-          RdText(
-            context.l10n.laptopSttSubtitle,
-            size: 13,
-            color: context.rd.muted,
-          ),
+        RdText(context.l10n.laptopSttTitle, size: 17, weight: FontWeight.w700),
+        RdText(
+          context.l10n.laptopSttSubtitle,
+          size: 13,
+          color: context.rd.muted,
+        ),
+        RdSegments<bool>(
+          values: const {false: 'Off', true: 'On'},
+          selected: settings.enabled,
+          onChanged: (value) => ref.read(laptopSttSettingsProvider.notifier).setEnabled(value),
+        ),
+        if (settings.enabled) ...[
           RdSegments<bool>(
-            values: const {false: 'Off', true: 'On'},
-            selected: settings.enabled,
-            onChanged: (value) => ref.read(laptopSttSettingsProvider.notifier).setEnabled(value),
+            values: const {false: 'USB (adb)', true: 'Wi-Fi LAN'},
+            selected: isLan,
+            onChanged: _switchTransport,
           ),
-          if (settings.enabled) ...[
-            SmartInput(
-              key: const ValueKey('laptop-stt-url-field'),
-              controller: _urlController,
-              content: InputContent.identifier,
-              keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
-                labelText: 'Laptop STT endpoint',
-                hintText: ProductPreferencesStore.defaultLaptopSttUrl,
-                isDense: true,
-              ),
-              onSubmitted: (value) => ref.read(laptopSttSettingsProvider.notifier).saveUrl(value),
+          SmartInput(
+            key: const ValueKey('laptop-stt-url-field'),
+            controller: _urlController,
+            content: InputContent.identifier,
+            keyboardType: TextInputType.url,
+            decoration: InputDecoration(
+              labelText: isLan ? 'Laptop Wi-Fi URL' : 'USB endpoint',
+              hintText: isLan ? _defaultLanHint : ProductPreferencesStore.defaultLaptopSttUrl,
+              isDense: true,
             ),
-            RdButton(
-              _testing ? 'Checking...' : 'Test Connection',
-              key: const ValueKey('laptop-stt-test-btn'),
-              primary: false,
-              onPressed: _testing ? null : _testConnection,
+            onSubmitted: (value) => ref.read(laptopSttSettingsProvider.notifier).saveUrl(
+              value,
+              lanUrl: isLan ? value : null,
             ),
-            if (_statusLine != null)
-              RdText(
-                _statusLine!,
-                size: 12,
-                color: _statusOk ? context.rd.green : context.rd.red,
-              ),
-            if (_readyBadges.isNotEmpty)
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [for (final badge in _readyBadges) RdChip(badge, small: true)],
-              ),
+          ),
+          SmartInput(
+            key: const ValueKey('laptop-stt-token-field'),
+            controller: _tokenController,
+            content: InputContent.identifier,
+            decoration: const InputDecoration(
+              labelText: 'Pairing token (required for --lan)',
+              hintText: 'Leave empty for USB mode',
+              isDense: true,
+            ),
+            onSubmitted: (value) => ref.read(laptopSttSettingsProvider.notifier).saveToken(value),
+          ),
+          RdButton(
+            _testing ? 'Checking...' : 'Test Connection',
+            key: const ValueKey('laptop-stt-test-btn'),
+            primary: false,
+            onPressed: _testing ? null : _testConnection,
+          ),
+          if (_statusLine != null)
+            RdText(
+              _statusLine!,
+              size: 12,
+              color: _statusOk ? context.rd.green : context.rd.red,
+            ),
+          if (_readyBadges.isNotEmpty)
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [for (final badge in _readyBadges) RdChip(badge, small: true)],
+            ),
+          if (!isLan)
             TextButton.icon(
               key: const ValueKey('laptop-stt-copy-adb'),
               onPressed: _copyAdbCommand,
               icon: const Icon(Icons.terminal, size: 16),
               label: const RdText(_adbReverseCmd, size: 12, direction: TextDirection.ltr),
+            )
+          else
+            RdText(
+              context.l10n.laptopSttLanCommand,
+              size: 11.5,
+              color: context.rd.muted,
+              direction: TextDirection.ltr,
             ),
-          ],
+        ],
       ],
     );
   }

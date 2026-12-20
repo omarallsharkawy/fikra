@@ -4,8 +4,28 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 VENV_PY="$SCRIPT_DIR/.venv/bin/python"
+LAN_MODE=0
+FREE_VRAM=0
+for arg in "$@"; do
+  case "$arg" in
+    --lan) LAN_MODE=1 ;;
+    --free-vram) FREE_VRAM=1 ;;
+  esac
+done
+
 PORT="${FIKRAH_STT_PORT:-8765}"
-HOST="${FIKRAH_STT_HOST:-127.0.0.1}"
+if [[ "$LAN_MODE" -eq 1 ]]; then
+  HOST="${FIKRAH_STT_HOST:-0.0.0.0}"
+  export FIKRAH_STT_LAN=1
+  if [[ -z "${FIKRAH_STT_TOKEN:-}" ]]; then
+    FIKRAH_STT_TOKEN="$("$VENV_PY" -c 'import secrets; print(secrets.token_hex(6))')"
+  fi
+  export FIKRAH_STT_TOKEN
+else
+  HOST="${FIKRAH_STT_HOST:-127.0.0.1}"
+fi
+export FIKRAH_STT_HOST="$HOST"
+export FIKRAH_STT_PORT="$PORT"
 
 if [[ ! -x "$VENV_PY" ]]; then
   echo "Missing venv at $VENV_PY" >&2
@@ -30,7 +50,7 @@ if command -v adb >/dev/null 2>&1; then
   fi
 fi
 
-if [[ "${1:-}" == "--free-vram" ]]; then
+if [[ "$FREE_VRAM" -eq 1 ]]; then
   if systemctl --user is-active --quiet neural-llama.service 2>/dev/null; then
     echo "Found neural-llama.service holding VRAM."
     read -r -p "Stop neural-llama.service so Cohere Arabic 2B can run on CUDA? [y/N] " ans
@@ -51,5 +71,11 @@ if [[ "${1:-}" == "--free-vram" ]]; then
   fi
 fi
 
+echo "USB endpoint: http://127.0.0.1:${PORT}"
+if [[ "$LAN_MODE" -eq 1 ]]; then
+  LAN_IP="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}' | head -n1 || true)"
+  echo "Wi-Fi LAN endpoint: http://${LAN_IP:-<your-laptop-ip>}:${PORT}"
+  echo "Pairing token: ${FIKRAH_STT_TOKEN}"
+fi
 echo "Starting server on http://${HOST}:${PORT} ..."
 exec "$VENV_PY" -m uvicorn tools.local_stt_server.server:app --host "$HOST" --port "$PORT"

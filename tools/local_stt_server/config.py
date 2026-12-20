@@ -43,7 +43,12 @@ class ServerConfig:
     live_pause_commit_sec: float
     live_soft_max_sec: float
     live_hard_max_sec: float
+    auth_token: str = ""
     sample_rate: int = 16000
+
+    @property
+    def lan_enabled(self) -> bool:
+        return self.host in ("0.0.0.0", "::") or os.environ.get("FIKRAH_STT_LAN", "").strip() == "1"
 
 
 def load_config() -> ServerConfig:
@@ -75,4 +80,5 @@ def load_config() -> ServerConfig:
         live_pause_commit_sec=float(os.environ.get("FIKRAH_STT_LIVE_PAUSE_COMMIT_SEC", "0.85")),
         live_soft_max_sec=float(os.environ.get("FIKRAH_STT_LIVE_SOFT_MAX_SEC", "12.0")),
         live_hard_max_sec=float(os.environ.get("FIKRAH_STT_LIVE_HARD_MAX_SEC", "18.0")),
+        auth_token=os.environ.get("FIKRAH_STT_TOKEN", "").strip(),
     )

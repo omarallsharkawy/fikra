@@ -6,6 +6,7 @@ Binds strictly to 127.0.0.1:8765 for USB `adb reverse tcp:8765 tcp:8765`.
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import shutil
 import tempfile
@@ -109,13 +110,27 @@ def _run_chunked_transcription(
         engine.active_cancel_event = None
 
 
+def _token_ok(supplied: str | None) -> bool:
+    expected = cfg.auth_token
+    if not expected:
+        return True
+    if not supplied:
+        return False
+    return hmac.compare_digest(supplied.strip(), expected)
+
+
 @app.get("/health")
 async def health() -> dict:
-    return engine.health()
+    report = engine.health()
+    report["lan_enabled"] = cfg.lan_enabled
+    report["auth_required"] = bool(cfg.auth_token)
+    return report
 
 
 @app.delete("/v1/jobs/{job_id}")
-async def cancel_job(job_id: str) -> dict:
+async def cancel_job(request: Request, job_id: str) -> dict:
+    if not _token_ok(request.headers.get("x-fikrah-token") or request.query_params.get("token")):
+        raise HTTPException(status_code=401, detail="Invalid or missing pairing token.")
     ev = _active_jobs.get(job_id)
     if ev is None:
         return {"cancelled": False, "job_id": job_id}
@@ -126,6 +141,8 @@ async def cancel_job(job_id: str) -> dict:
 
 @app.post("/v1/transcriptions")
 async def transcribe_upload(request: Request, file: UploadFile = File(...), mode: str = "hybrid"):
+    if not _token_ok(request.headers.get("x-fikrah-token") or request.query_params.get("token")):
+        raise HTTPException(status_code=401, detail="Invalid or missing pairing token.")
     selected_mode = _normalize_mode(mode)
     accept = request.headers.get("accept", "")
     stream_sse = "text/event-stream" in accept
@@ -223,6 +240,10 @@ async def transcribe_upload(request: Request, file: UploadFile = File(...), mode
 
 @app.websocket("/ws/live")
 async def live_stream(ws: WebSocket) -> None:
+    supplied = ws.query_params.get("token") or ws.headers.get("x-fikrah-token")
+    if not _token_ok(supplied):
+        await ws.close(code=4401, reason="Invalid or missing pairing token")
+        return
     await ws.accept()
     mode = _normalize_mode(ws.query_params.get("mode"))
     work_dir = Path(tempfile.mkdtemp(prefix="fikrah_live_", dir=cfg.tmp_dir))

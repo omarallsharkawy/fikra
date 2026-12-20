@@ -3367,9 +3367,73 @@ class AppLocalizationsAr extends AppLocalizations {
       'تسجيل الدخول بـ Google غير متاح حاليًا. حاول مرة أخرى.';
 
   @override
+  String get googleConfigError =>
+      'توقيع النسخة دي غير مصرح له بتسجيل الدخول بـ Google. استخدم نسخة Release الموقعة (com.fikra.app) أو سجّل بصمة SHA-1 للنسخة الحالية.';
+
+  @override
   String get laptopSttTitle => 'التفريغ المحلي (اللاب)';
 
   @override
   String get laptopSttSubtitle =>
-      'بث لحظي عربي وإنجليزي عبر USB adb reverse (Cohere 2 Nano + تحسين بـ Cohere Arabic 2B).';
+      'بث لحظي عربي وإنجليزي عبر USB adb reverse أو شبكة Wi-Fi (Cohere 2 Nano + تحسين بـ Cohere Arabic 2B).';
+
+  @override
+  String get rdPinnedTab => 'مثبتة';
+
+  @override
+  String get rdIdeasTab => 'أفكار';
+
+  @override
+  String get rdClearDraft => 'مسح المسودة؟';
+
+  @override
+  String get rdClearDraftBody =>
+      'هيمسح العنوان ومحتوى النوتة الحالية، وتقدر تعمل تراجع بعدها مباشرة.';
+
+  @override
+  String get rdClearAction => 'مسح';
+
+  @override
+  String get rdStartOver => 'البدء من جديد';
+
+  @override
+  String get rdPreferencesSection => 'التفضيلات';
+
+  @override
+  String get rdWorkspaceVoiceSection => 'مساحة العمل والصوت';
+
+  @override
+  String get rdAccountSection => 'الحساب';
+
+  @override
+  String get rdLinkedNodes => 'مرتبطة';
+
+  @override
+  String get rdUnlinkedNodes => 'غير مرتبطة';
+
+  @override
+  String get rdWriteRelatedNote => 'اكتب نوتة مرتبطة';
+
+  @override
+  String get rdCopyAnswer => 'نسخ الإجابة';
+
+  @override
+  String get rdSynced => 'متزامن';
+
+  @override
+  String get rdBrandWordmark => 'فِكرة';
+
+  @override
+  String get laptopSttLanCommand =>
+      'شغّل على اللاب: ./tools/local_stt_server/start.sh --lan';
+
+  @override
+  String get sttEngineTitle => 'محرك الصوت للنوتة دي';
+
+  @override
+  String get sttCloudDesc =>
+      'بيستخدم API فِكرة السحابي (60 ثانية كحد أقصى، ويشتغل في أي مكان من غير اللاب).';
+
+  @override
+  String get sttLocalModelMode => 'وضع الموديل المحلي';
 }

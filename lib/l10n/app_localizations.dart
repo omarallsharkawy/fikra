@@ -5588,6 +5588,12 @@ abstract class AppLocalizations {
   /// **'تسجيل الدخول بـ Google غير متاح حاليًا. حاول مرة أخرى.'**
   String get googleServiceError;
 
+  /// No description provided for @googleConfigError.
+  ///
+  /// In ar, this message translates to:
+  /// **'توقيع النسخة دي غير مصرح له بتسجيل الدخول بـ Google. استخدم نسخة Release الموقعة (com.fikra.app) أو سجّل بصمة SHA-1 للنسخة الحالية.'**
+  String get googleConfigError;
+
   /// No description provided for @laptopSttTitle.
   ///
   /// In ar, this message translates to:
@@ -5597,8 +5603,122 @@ abstract class AppLocalizations {
   /// No description provided for @laptopSttSubtitle.
   ///
   /// In ar, this message translates to:
-  /// **'بث لحظي عربي وإنجليزي عبر USB adb reverse (Cohere 2 Nano + تحسين بـ Cohere Arabic 2B).'**
+  /// **'بث لحظي عربي وإنجليزي عبر USB adb reverse أو شبكة Wi-Fi (Cohere 2 Nano + تحسين بـ Cohere Arabic 2B).'**
   String get laptopSttSubtitle;
+
+  /// No description provided for @rdPinnedTab.
+  ///
+  /// In ar, this message translates to:
+  /// **'مثبتة'**
+  String get rdPinnedTab;
+
+  /// No description provided for @rdIdeasTab.
+  ///
+  /// In ar, this message translates to:
+  /// **'أفكار'**
+  String get rdIdeasTab;
+
+  /// No description provided for @rdClearDraft.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح المسودة؟'**
+  String get rdClearDraft;
+
+  /// No description provided for @rdClearDraftBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'هيمسح العنوان ومحتوى النوتة الحالية، وتقدر تعمل تراجع بعدها مباشرة.'**
+  String get rdClearDraftBody;
+
+  /// No description provided for @rdClearAction.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح'**
+  String get rdClearAction;
+
+  /// No description provided for @rdStartOver.
+  ///
+  /// In ar, this message translates to:
+  /// **'البدء من جديد'**
+  String get rdStartOver;
+
+  /// No description provided for @rdPreferencesSection.
+  ///
+  /// In ar, this message translates to:
+  /// **'التفضيلات'**
+  String get rdPreferencesSection;
+
+  /// No description provided for @rdWorkspaceVoiceSection.
+  ///
+  /// In ar, this message translates to:
+  /// **'مساحة العمل والصوت'**
+  String get rdWorkspaceVoiceSection;
+
+  /// No description provided for @rdAccountSection.
+  ///
+  /// In ar, this message translates to:
+  /// **'الحساب'**
+  String get rdAccountSection;
+
+  /// No description provided for @rdLinkedNodes.
+  ///
+  /// In ar, this message translates to:
+  /// **'مرتبطة'**
+  String get rdLinkedNodes;
+
+  /// No description provided for @rdUnlinkedNodes.
+  ///
+  /// In ar, this message translates to:
+  /// **'غير مرتبطة'**
+  String get rdUnlinkedNodes;
+
+  /// No description provided for @rdWriteRelatedNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب نوتة مرتبطة'**
+  String get rdWriteRelatedNote;
+
+  /// No description provided for @rdCopyAnswer.
+  ///
+  /// In ar, this message translates to:
+  /// **'نسخ الإجابة'**
+  String get rdCopyAnswer;
+
+  /// No description provided for @rdSynced.
+  ///
+  /// In ar, this message translates to:
+  /// **'متزامن'**
+  String get rdSynced;
+
+  /// No description provided for @rdBrandWordmark.
+  ///
+  /// In ar, this message translates to:
+  /// **'فِكرة'**
+  String get rdBrandWordmark;
+
+  /// No description provided for @laptopSttLanCommand.
+  ///
+  /// In ar, this message translates to:
+  /// **'شغّل على اللاب: ./tools/local_stt_server/start.sh --lan'**
+  String get laptopSttLanCommand;
+
+  /// No description provided for @sttEngineTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'محرك الصوت للنوتة دي'**
+  String get sttEngineTitle;
+
+  /// No description provided for @sttCloudDesc.
+  ///
+  /// In ar, this message translates to:
+  /// **'بيستخدم API فِكرة السحابي (60 ثانية كحد أقصى، ويشتغل في أي مكان من غير اللاب).'**
+  String get sttCloudDesc;
+
+  /// No description provided for @sttLocalModelMode.
+  ///
+  /// In ar, this message translates to:
+  /// **'وضع الموديل المحلي'**
+  String get sttLocalModelMode;
 }
 
 class _AppLocalizationsDelegate

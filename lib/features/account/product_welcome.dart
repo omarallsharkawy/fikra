@@ -102,39 +102,74 @@ class _WelcomeStepsState extends State<_WelcomeSteps> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.rd;
     final labels = [context.l10n.rdWr, context.l10n.rdLk, context.l10n.rdAs];
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 8,
-        children: [
+    final icons = ['file', 'map', 'spark'];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
         for (var i = 0; i < 3; i++)
-          Expanded(
-            child: AnimatedContainer(
-              duration: _animate != true ? Duration.zero : const Duration(milliseconds: 120),
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
-              decoration: BoxDecoration(
-                color: _active == i ? context.rd.lime : context.rd.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: context.rd.line),
+          AnimatedContainer(
+            duration: _animate != true ? Duration.zero : const Duration(milliseconds: 180),
+            margin: EdgeInsetsDirectional.only(
+              start: i == 1 ? 22 : (i == 2 ? 10 : 0),
+              end: i == 0 ? 22 : (i == 2 ? 10 : 0),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: _active == i ? c.surface2 : c.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: _active == i ? c.lime : c.line,
+                width: _active == i ? 1.5 : 1,
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  RdIcon(['file', 'map', 'ask'][i], color: _active == i ? context.rd.onLime : context.rd.text),
-                  const SizedBox(height: 11.87),
-                  RdText(
-                    labels[i],
-                    weight: FontWeight.w600,
-                    align: TextAlign.center,
-                    color: _active == i ? context.rd.onLime : context.rd.text,
+            ),
+            child: Row(
+              spacing: 10,
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _active == i ? c.lime.withValues(alpha: 0.16) : c.purpleSoft,
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                ],
-              ),
+                  child: RdIcon(
+                    icons[i],
+                    size: 18,
+                    color: _active == i ? c.lime : c.purple,
+                  ),
+                ),
+                Expanded(
+                  child: RdText(
+                    labels[i],
+                    size: 14,
+                    weight: FontWeight.w600,
+                    color: c.text,
+                  ),
+                ),
+                if (i == 1)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 2,
+                    children: [
+                      for (final h in const [6.0, 14.0, 9.0, 16.0, 7.0])
+                        Container(
+                          width: 2.5,
+                          height: h,
+                          decoration: BoxDecoration(
+                            color: (_active == i ? c.lime : c.muted).withValues(alpha: 0.8),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
             ),
           ),
       ],
-      ),
     );
   }
 }

@@ -36,12 +36,22 @@ class NativeGoogleIdentity implements GoogleIdentity {
       }
       return GoogleCredential(token, name: account.displayName);
     } on GoogleSignInException catch (error) {
+      if (kDebugMode || kProfileMode) {
+        debugPrint('[GoogleSignIn] code=${error.code.name}');
+      }
       if (error.code == GoogleSignInExceptionCode.canceled) return null;
+      if (error.code == GoogleSignInExceptionCode.clientConfigurationError ||
+          error.code == GoogleSignInExceptionCode.providerConfigurationError) {
+        throw const ProductFailure(FailureKind.unavailable, field: 'google_config');
+      }
       // SDK/provider diagnostics can include identifiers; expose only localized UI.
       throw const ProductFailure(FailureKind.unavailable, field: 'google');
     } on ProductFailure {
       rethrow;
-    } catch (_) {
+    } catch (error) {
+      if (kDebugMode || kProfileMode) {
+        debugPrint('[GoogleSignIn] unexpected=$error');
+      }
       throw const ProductFailure(FailureKind.unavailable, field: 'google');
     }
   }

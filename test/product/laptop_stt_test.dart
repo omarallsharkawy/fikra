@@ -2,17 +2,24 @@ import 'package:fikra/data/product/product_preferences.dart';
 import 'package:fikra/data/product/stt/laptop_stt_client.dart';
 import 'package:fikra/features/capture/laptop_live_dictation_controller.dart';
 import 'package:fikra/features/capture/laptop_live_inline_view.dart';
+import 'package:fikra/l10n/localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test('LaptopSttClient.normalizeEndpoint allows loopback HTTP and rejects remote HTTP', () {
+  test('LaptopSttClient.normalizeEndpoint allows loopback and dev LAN HTTP, rejects public/release LAN HTTP', () {
     expect(LaptopSttClient.normalizeEndpoint('http://127.0.0.1:8765').port, 8765);
     expect(LaptopSttClient.normalizeEndpoint('http://localhost:8765').host, 'localhost');
+    expect(LaptopSttClient.normalizeEndpoint('http://192.168.1.4:8765', allowPrivateLan: true).host, '192.168.1.4');
+    expect(LaptopSttClient.normalizeEndpoint('http://10.0.0.12:8765', allowPrivateLan: true).host, '10.0.0.12');
     expect(LaptopSttClient.normalizeEndpoint('https://stt.example.com').scheme, 'https');
-    expect(() => LaptopSttClient.normalizeEndpoint('http://192.168.1.50:8765'), throwsFormatException);
+    expect(
+      () => LaptopSttClient.normalizeEndpoint('http://192.168.1.50:8765', allowPrivateLan: false),
+      throwsFormatException,
+    );
+    expect(() => LaptopSttClient.normalizeEndpoint('http://8.8.8.8:8765', allowPrivateLan: true), throwsFormatException);
     expect(() => LaptopSttClient.normalizeEndpoint('ftp://127.0.0.1:8765'), throwsFormatException);
   });
 
@@ -23,13 +30,20 @@ void main() {
     expect(initial.enabled, isFalse);
     expect(initial.url, ProductPreferencesStore.defaultLaptopSttUrl);
 
-    await store1.setLaptopStt(enabled: true, url: 'http://127.0.0.1:9000');
+    await store1.setLaptopStt(
+      enabled: true,
+      url: 'http://192.168.1.4:8765',
+      lanUrl: 'http://192.168.1.4:8765',
+      token: 'tok123',
+    );
     store1.dispose();
 
     final store2 = ProductPreferencesStore();
     final reloaded = await store2.readLaptopStt();
     expect(reloaded.enabled, isTrue);
-    expect(reloaded.url, 'http://127.0.0.1:9000');
+    expect(reloaded.url, 'http://192.168.1.4:8765');
+    expect(reloaded.lanUrl, 'http://192.168.1.4:8765');
+    expect(reloaded.token, 'tok123');
     store2.dispose();
   });
 
@@ -90,6 +104,8 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: ListenableBuilder(
             listenable: controller,
@@ -119,6 +135,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('laptop-stt-keep')));
     await tester.pump();
     expect(kept, 'كلام مهم');
+    expect(controller.phase, LaptopDictationPhase.idle);
+    // Late socket_closed after idle/final must never flip back to error state.
+    controller.handleEventForTest(const LiveSttError('socket_closed', 'closed'));
     expect(controller.phase, LaptopDictationPhase.idle);
     controller.dispose();
   });

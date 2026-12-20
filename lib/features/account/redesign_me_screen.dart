@@ -359,44 +359,53 @@ class _MePreferencesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return RdCard(
+      margin: 10,
+      padding: 10,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          RdText(l.rdPreferencesSection, size: 10.5, weight: FontWeight.w700, color: context.rd.muted),
           RdText(l.rdLang, weight: FontWeight.w600),
           RdSegments<AppLanguage>(
-            values: {AppLanguage.system: l.languageSystem, AppLanguage.ar: l.languageArabic, AppLanguage.en: l.languageEnglish},
+            values: {
+              AppLanguage.system: l.languageSystem,
+              AppLanguage.ar: l.languageArabic,
+              AppLanguage.en: l.languageEnglish,
+            },
             selected: language,
             onChanged: busy ? null : onLanguageChanged,
           ),
-          const Divider(height: 16),
+          const Divider(height: 10),
           RdText(l.rdTheme, weight: FontWeight.w600),
           RdSegments<AppTheme>(
             values: {AppTheme.light: l.rdLight, AppTheme.dark: l.rdDark, AppTheme.system: l.rdSys},
             selected: theme,
             onChanged: busy ? null : onThemeChanged,
           ),
-          const Divider(height: 12),
+          const Divider(height: 10),
+          RdText(l.rdWorkspaceVoiceSection, size: 10.5, weight: FontWeight.w700, color: context.rd.muted),
+          const LaptopSttSettingsRow(),
           if (showExport)
             TextButton(
               onPressed: exporting || !canExport ? null : onExport,
               style: TextButton.styleFrom(
                 foregroundColor: context.rd.text,
                 alignment: AlignmentDirectional.centerStart,
-                minimumSize: const Size(44, 48),
+                minimumSize: const Size(44, 44),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
               ),
               child: Row(
                 spacing: 12,
                 children: [
                   if (exporting)
-                    const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                    const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
                   else
                     const RdIcon('share'),
                   Expanded(child: RdText(l.rdExp)),
+                  RdIcon('chev', size: 16, color: context.rd.muted),
                 ],
               ),
             ),
-          const LaptopSttSettingsRow(),
         ],
       ),
     );

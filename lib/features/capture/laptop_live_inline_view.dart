@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/redesign_tokens.dart';
 import '../../core/widgets/redesign_widgets.dart';
+import '../../l10n/localizations.dart';
 import 'laptop_live_dictation_controller.dart';
 
 /// Inline Gemini/Antigravity-style live transcript surface rendered right inside
@@ -79,7 +80,7 @@ class LaptopLiveInlineView extends StatelessWidget {
                 TextButton(
                   key: const ValueKey('laptop-stt-expand'),
                   onPressed: c.toggleMinimized,
-                  child: const RdText('Show', size: 12, weight: FontWeight.w600),
+                  child: RdText(context.l10n.rdShow, size: 12, weight: FontWeight.w600),
                 ),
                 if (c.phase == LaptopDictationPhase.listening)
                   RdButton('Stop', key: const ValueKey('laptop-stt-stop'), full: false, onPressed: onStop),

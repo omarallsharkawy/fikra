@@ -100,3 +100,15 @@ def test_clean_transcript_strips_cohere_silence_markers():
 
     assert clean_transcript("@@@فراغ") == ""
     assert clean_transcript("النهارده @@@فراغ عملت   refactor") == "النهارده عملت refactor"
+
+
+def test_token_ok_enforces_token_when_configured(monkeypatch):
+    from tools.local_stt_server import server
+
+    monkeypatch.setattr(server, "cfg", server.cfg.__class__(**{**server.cfg.__dict__, "auth_token": "secret123"}))
+    assert server._token_ok("secret123") is True
+    assert server._token_ok(" secret123 ") is True
+    assert server._token_ok("wrong") is False
+    assert server._token_ok(None) is False
+    monkeypatch.setattr(server, "cfg", server.cfg.__class__(**{**server.cfg.__dict__, "auth_token": ""}))
+    assert server._token_ok(None) is True

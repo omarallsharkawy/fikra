@@ -184,7 +184,7 @@ void main() {
         expect(runtime.chat.current!.messages.last.sources.single.noteId, 'note-a');
         await tapConnected(tester, find.byKey(const ValueKey('nav-3')));
         // Scroll the Me list above the floating navigation at large text sizes.
-        await tester.drag(find.byType(ListView).last, const Offset(0, -360));
+        await tester.drag(find.byType(ListView).last, const Offset(0, -520));
         await tester.pumpAndSettle();
         await tapConnected(tester, find.text(l.rdOut));
         await tapConnected(tester, find.text(l.rdOut).last);

@@ -175,7 +175,13 @@ class _ProductConversationScreenState extends State<ProductConversationScreen> {
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        for (final q in [l.rdChips0, l.rdChips1, l.rdChips2])
+                        for (final q in [
+                          l.rdChips0,
+                          l.rdChips1,
+                          l.rdChips2,
+                          for (final n in w.notes.where((n) => (n.title ?? '').trim().isNotEmpty).take(1))
+                            l.askSuggestion(n.title!.trim()),
+                        ])
                           _ConversationChip(
                             q,
                             size: 14,
@@ -382,7 +388,7 @@ class _MessageBubbleState extends State<_MessageBubble> {
             spacing: 6,
             children: [
               RdIcon('spark', size: 15, color: context.rd.purple),
-              RdText('FIKRAH', size: 11, weight: FontWeight.w700, color: context.rd.purple),
+              RdText(l.rdBrandWordmark, size: 11, weight: FontWeight.w700, color: context.rd.purple),
               const Spacer(),
               if (!streaming && message.content.trim().isNotEmpty)
                 IconButton(
