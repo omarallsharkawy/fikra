@@ -230,19 +230,45 @@ class _ProductConversationScreenState extends State<ProductConversationScreen> {
         title: l.rdAsktt,
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
-          spacing: 8,
+          spacing: 6,
           children: [
-            RdIconButton(
-              'hist',
-              key: const ValueKey('conversation-history'),
-              label: l.rdHist,
-              onPressed: () => context.push('/conversations'),
-            ),
+            if (w.selected != null)
+              InkWell(
+                borderRadius: BorderRadius.circular(99),
+                onTap: () => context.push('/settings/projects'),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 38, maxWidth: 108),
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: context.rd.surface,
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(color: context.rd.line),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 3,
+                    children: [
+                      Flexible(child: RdText(w.selected!.name, size: 12.5, weight: FontWeight.w500, height: 1.2, lines: 1)),
+                      Icon(Icons.keyboard_arrow_down_rounded, size: 15, color: context.rd.muted),
+                    ],
+                  ),
+                ),
+              ),
             RdIconButton(
               'plus',
               key: const ValueKey('new-conversation'),
               label: l.rdNewc,
+              circled: true,
+              color: context.rd.muted,
               onPressed: locked ? null : c.create,
+            ),
+            RdIconButton(
+              'hist',
+              key: const ValueKey('conversation-history'),
+              label: l.rdHist,
+              circled: true,
+              color: context.rd.muted,
+              onPressed: () => context.push('/conversations'),
             ),
           ],
         ),
@@ -251,7 +277,7 @@ class _ProductConversationScreenState extends State<ProductConversationScreen> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
               sliver: SliverMainAxisGroup(
                 slivers: [
                   SliverList.list(children: children),

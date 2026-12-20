@@ -231,20 +231,39 @@ class _IconPainter extends CustomPainter {
 }
 
 class RdIconButton extends StatelessWidget {
-  const RdIconButton(this.icon, {super.key, required this.label, this.onPressed, this.color, this.flip = false});
+  const RdIconButton(
+    this.icon, {
+    super.key,
+    required this.label,
+    this.onPressed,
+    this.color,
+    this.flip = false,
+    this.circled = false,
+    this.filledBg,
+  });
   final String icon, label;
   final VoidCallback? onPressed;
-  final Color? color;
-  final bool flip;
+  final Color? color, filledBg;
+  final bool flip, circled;
   @override
-  Widget build(BuildContext context) => IconButton(
-    style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap, minimumSize: const Size(44, 44)),
-    tooltip: label,
-    onPressed: onPressed,
-    constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-    padding: EdgeInsets.zero,
-    icon: RdIcon(icon, color: color, flip: flip),
-  );
+  Widget build(BuildContext context) {
+    final c = context.rd;
+    return IconButton(
+      style: IconButton.styleFrom(
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        minimumSize: const Size(44, 44),
+        backgroundColor: filledBg ?? (circled ? c.surface : null),
+        shape: circled || filledBg != null
+            ? CircleBorder(side: BorderSide(color: filledBg ?? c.line))
+            : RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      tooltip: label,
+      onPressed: onPressed,
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      padding: EdgeInsets.zero,
+      icon: RdIcon(icon, size: circled || filledBg != null ? 19 : 22, color: color, flip: flip),
+    );
+  }
 }
 
 class RdButton extends StatelessWidget {
@@ -422,12 +441,14 @@ class RdPage extends StatelessWidget {
     this.body,
     this.back,
     this.controller,
+    this.showLogo = false,
   });
   final String title;
   final List<Widget> children;
   final Widget? header, trailing, footer, body;
   final VoidCallback? back;
   final ScrollController? controller;
+  final bool showLogo;
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: context.rd.bg,
@@ -435,23 +456,25 @@ class RdPage extends StatelessWidget {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             child:
                 header ??
                 Container(
                   constraints: const BoxConstraints(minHeight: 58),
-                  padding: const EdgeInsets.only(top: 12, bottom: 10),
+                  padding: const EdgeInsets.only(top: 14, bottom: 10),
                   child: Row(
                     children: [
-                      if (back != null)
-                        RdIconButton('back', label: context.l10n.rdBack, onPressed: back, flip: true)
-                      else
+                      if (back != null) ...[
+                        RdIconButton('back', label: context.l10n.rdBack, onPressed: back, flip: true, circled: true),
+                        const SizedBox(width: 10),
+                      ] else if (showLogo) ...[
                         const RdLogo(size: 32),
-                      const SizedBox(width: 10),
+                        const SizedBox(width: 10),
+                      ],
                       Expanded(
                         child: Semantics(
                           header: true,
-                          child: RdText(title, size: 25, weight: FontWeight.w600, height: 1.25, serif: true, lines: 1),
+                          child: RdText(title, size: 29, weight: FontWeight.w500, height: 1.2, serif: true, lines: 1),
                         ),
                       ),
                       ?trailing,
@@ -464,7 +487,7 @@ class RdPage extends StatelessWidget {
                 body ??
                 ListView(
                   controller: controller,
-                  padding: EdgeInsetsDirectional.fromSTEB(16, 4, 16, 28 + NavigationInset.of(context)),
+                  padding: EdgeInsetsDirectional.fromSTEB(20, 4, 20, 28 + NavigationInset.of(context)),
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   children: children,
                 ),

@@ -321,6 +321,7 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
                     key: const ValueKey('note-back'),
                     label: l.rdHome,
                     flip: true,
+                    circled: true,
                     onPressed: () => context.canPop() ? context.pop() : context.go('/notes'),
                   ),
                   const SizedBox(width: 8),
@@ -330,23 +331,29 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
                       duration: MediaQuery.disableAnimationsOf(context)
                           ? Duration.zero
                           : const Duration(milliseconds: 200),
-                      child: RdText(title, weight: FontWeight.w600, lines: 1),
+                      child: RdText(title, weight: FontWeight.w600, serif: true, lines: 1),
                     ),
                   ),
-                  if (note != null && w.supportsFavorite)
+                  if (note != null && w.supportsFavorite) ...[
                     RdIconButton(
                       'pin',
                       key: const ValueKey('note-pin'),
                       label: note.isFavorite ? l.rdUnpin : l.rdPin,
-                      color: note.isFavorite ? context.rd.limeBright : context.rd.muted,
+                      circled: !note.isFavorite,
+                      filledBg: note.isFavorite ? (context.rd.dark ? context.rd.limeBright : context.rd.lime) : null,
+                      color: note.isFavorite ? context.rd.onLime : context.rd.muted,
                       onPressed: w.busy || w.coolingDown || pending != null
                           ? null
                           : () => w.setFavorite(!note.isFavorite, reviewedNoteId: note.id),
                     ),
+                    const SizedBox(width: 8),
+                  ],
                   RdIconButton(
                     'more',
                     key: const ValueKey('note-menu'),
                     label: l.rdNoteActions,
+                    circled: true,
+                    color: context.rd.muted,
                     onPressed: note == null ? null : () => _menu(r, note),
                   ),
                 ],

@@ -163,6 +163,10 @@ class _MeState extends ConsumerState<ProductMeScreen> {
             onThemeChanged: (v) => _preference(() => ref.read(settingsRepoProvider).setTheme(v)),
             onExport: _export,
           ),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 4, 8),
+            child: RdText(l.rdAccountSection, size: 11, weight: FontWeight.w700, letterSpacing: 1.0, color: context.rd.muted),
+          ),
           RdCard(
             margin: 12,
             padding: 12,
@@ -170,11 +174,10 @@ class _MeState extends ConsumerState<ProductMeScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 10,
               children: [
-                RdText(l.rdAccountSection, size: 10.5, weight: FontWeight.w700, color: context.rd.muted),
                 Row(
                   spacing: 12,
                   children: [
-                    const RdLogo(size: 28),
+                    const RdLogo(size: 30),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -216,34 +219,18 @@ class _MeHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    return ConstrainedBox(
+    return Container(
       constraints: const BoxConstraints(minHeight: 58),
-      child: Stack(
+      padding: const EdgeInsets.only(top: 14, bottom: 10),
+      child: Row(
         children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 44, 10),
-            child: Row(
-              spacing: 10,
-              children: [
-                const RdLogo(size: 32),
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: RdText(l.rdMe, size: 25, height: 1.25, weight: FontWeight.w600, serif: true, lines: 1),
-                  ),
-                ),
-              ],
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: RdText(l.rdMe, size: 29, height: 1.2, weight: FontWeight.w500, serif: true, lines: 1),
             ),
           ),
-          PositionedDirectional(
-            top: 8,
-            end: 0,
-            child: IconButton(
-              tooltip: l.uiSettings,
-              onPressed: () => context.push('/settings'),
-              icon: Icon(Icons.settings_outlined, size: 22, color: context.rd.text),
-            ),
-          ),
+          const RdLogo(size: 32),
         ],
       ),
     );
@@ -391,6 +378,10 @@ class _MePreferencesCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 4, 8),
+          child: RdText(l.rdPreferencesSection, size: 11, weight: FontWeight.w700, letterSpacing: 1.0, color: context.rd.muted),
+        ),
         RdCard(
           margin: 12,
           padding: 12,
@@ -398,7 +389,6 @@ class _MePreferencesCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 6,
             children: [
-              RdText(l.rdPreferencesSection, size: 10.5, weight: FontWeight.w700, color: context.rd.muted),
               RdText(l.rdLang, size: 13.5, weight: FontWeight.w600),
               RdSegments<AppLanguage>(
                 values: {
@@ -419,13 +409,16 @@ class _MePreferencesCard extends StatelessWidget {
             ],
           ),
         ),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 4, 8),
+          child: RdText(l.rdWorkspaceVoiceSection, size: 11, weight: FontWeight.w700, letterSpacing: 1.0, color: context.rd.muted),
+        ),
         RdCard(
           margin: 12,
           padding: 12,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              RdText(l.rdWorkspaceVoiceSection, size: 10.5, weight: FontWeight.w700, color: context.rd.muted),
               TextButton(
                 key: const ValueKey('me-manage-projects'),
                 onPressed: () => context.push('/settings/projects'),

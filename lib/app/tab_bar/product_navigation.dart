@@ -91,7 +91,7 @@ class _ProductNavigationState extends State<ProductNavigation> {
     return RepaintBoundary(
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: c.bg.withValues(alpha: 0.97),
+          color: c.bg,
           border: Border(top: BorderSide(color: c.line)),
         ),
         child: Padding(

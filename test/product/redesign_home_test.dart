@@ -1,4 +1,3 @@
-import 'package:fikra/core/widgets/redesign_widgets.dart';
 import 'package:fikra/data/product/development/development_knowledge.dart';
 import 'package:fikra/data/product/models.dart';
 import 'package:fikra/l10n/localizations.dart';
@@ -36,8 +35,7 @@ void main() {
     expect(r.workspace.failure, isNull);
     expect(find.text(l.rdFirst), findsOneWidget);
     expect(find.text(l.rdStart), findsOneWidget);
-    expect(find.byType(RdLogo), findsOneWidget);
-    expect(find.text(l.rdNeutralGreeting), findsOneWidget);
+    expect(find.text(l.notesTitle), findsOneWidget);
     expect(tester.takeException(), isNull);
     await cleanup(tester);
   });
@@ -55,7 +53,7 @@ void main() {
       await tester.pumpAndSettle();
       await tapVisible(tester, find.text(l.rdSave));
       expect(r.profile.name, 'علاء');
-      expect(find.text(l.rdGreet(rdIsolate('علاء'))), findsOneWidget);
+      expect(find.text(l.notesTitle), findsOneWidget);
       expect(find.text(l.rdNamePrompt), findsNothing);
       final n = r.workspace.notes.first;
       final tag = await r.tags.create('Category');
@@ -85,7 +83,7 @@ void main() {
       await r.session.login('reader@example.invalid', 'fixture-only');
       await tester.pumpAndSettle();
       final l = tester.element(find.byType(Scaffold).first).l10n;
-      expect(find.text(l.rdNeutralGreeting), findsOneWidget);
+      expect(find.text(l.notesTitle), findsOneWidget);
       expect(find.text(l.rdNamePrompt), findsOneWidget);
       await tapVisible(tester, find.text(l.rdLater));
       await r.session.signOut();
@@ -101,8 +99,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('First account'), findsNothing);
       expect(find.text(l.rdFirst), findsOneWidget);
-      expect(find.byType(RdLogo), findsOneWidget);
-      expect(find.text(l.rdNeutralGreeting), findsOneWidget);
+      expect(find.text(l.notesTitle), findsOneWidget);
       expect(find.text(l.rdNamePrompt), findsOneWidget);
       expect(tester.takeException(), isNull);
       await cleanup(tester);

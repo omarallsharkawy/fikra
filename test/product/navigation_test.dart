@@ -133,7 +133,7 @@ void main() {
     expect(find.byKey(const ValueKey('development-banner')), findsOneWidget);
     await tapVisible(tester, find.byKey(const ValueKey('fixture-reader')));
     expect(r.session.stage, SessionStage.authenticated);
-    expect(find.text(tester.element(find.byType(Scaffold).first).l10n.rdNeutralGreeting), findsOneWidget);
+    expect(find.text(tester.element(find.byType(Scaffold).first).l10n.notesTitle), findsOneWidget);
     expect(find.byKey(const ValueKey('nav-0')), findsOneWidget);
     expect(r.workspace.selected!.isGeneral, isTrue);
     expect(find.text('Fixture: neural networks'), findsOneWidget);

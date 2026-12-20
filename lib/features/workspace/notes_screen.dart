@@ -102,14 +102,13 @@ class _ProductNotesScreenState extends ConsumerState<ProductNotesScreen> {
       final rawTag = ref.watch(notesTagFilterProvider);
       final activeTag = rawTag != null && r.tags.tags.any((t) => t.id == rawTag) ? rawTag : null;
       final pageLimit = ref.watch(notesPageLimitProvider);
-      final greeting = r.profile.name == null ? l.rdNeutralGreeting : l.rdGreet(rdIsolate(r.profile.name!));
       final empty =
           !w.loading &&
           w.failure == null &&
           w.notes.where((n) => !r.undo.hiddenIds.contains(n.id)).isEmpty &&
           w.results == null;
       return RdPage(
-        title: greeting,
+        title: l.notesTitle,
         trailing: w.selected == null
             ? null
             : Semantics(
@@ -120,8 +119,8 @@ class _ProductNotesScreenState extends ConsumerState<ProductNotesScreen> {
                   borderRadius: BorderRadius.circular(99),
                   onTap: () => context.push('/settings/projects'),
                   child: Container(
-                    constraints: const BoxConstraints(minHeight: 36, maxWidth: 126),
-                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                    constraints: const BoxConstraints(minHeight: 38, maxWidth: 132),
+                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
                     decoration: BoxDecoration(
                       color: context.rd.surface,
                       borderRadius: BorderRadius.circular(99),
@@ -134,8 +133,8 @@ class _ProductNotesScreenState extends ConsumerState<ProductNotesScreen> {
                         Flexible(
                           child: RdText(
                             w.selected!.name,
-                            size: 12.5,
-                            weight: FontWeight.w600,
+                            size: 13,
+                            weight: FontWeight.w500,
                             height: 1.2,
                             lines: 1,
                           ),
@@ -157,7 +156,7 @@ class _ProductNotesScreenState extends ConsumerState<ProductNotesScreen> {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             slivers: [
               SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
                 sliver: SliverMainAxisGroup(
                   slivers: [
                     SliverList.list(
