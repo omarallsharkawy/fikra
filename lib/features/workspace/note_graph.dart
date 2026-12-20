@@ -450,45 +450,59 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
             ),
           ),
         ),
-        if (selected != null)
-          RdCard(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 10,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 5,
+        AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero).animate(animation),
+              child: child,
+            ),
+          ),
+          child: selected == null
+              ? const SizedBox.shrink(key: ValueKey('map-preview-empty'))
+              : RdCard(
+                  key: ValueKey('map-preview-${selected.id}'),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 10,
                     children: [
-                      RdText(_title(selected), size: 17.5, height: 1.3, weight: FontWeight.w600, serif: true),
-                      if ((widget.snippets[selected.id] ?? '').isNotEmpty)
-                        RdText(
-                          widget.snippets[selected.id]!,
-                          size: 13,
-                          color: context.rd.muted,
-                          lines: 2,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: 5,
+                          children: [
+                            RdText(_title(selected), size: 17.5, height: 1.3, weight: FontWeight.w600, serif: true),
+                            if ((widget.snippets[selected.id] ?? '').isNotEmpty)
+                              RdText(
+                                widget.snippets[selected.id]!,
+                                size: 13,
+                                color: context.rd.muted,
+                                lines: 2,
+                              ),
+                            Row(
+                              spacing: 6,
+                              children: [
+                                RdChip(
+                                  (_degree[selected.id] ?? 0) == 0
+                                      ? 'No links yet'
+                                      : '${_degree[selected.id]} links',
+                                  small: true,
+                                ),
+                                for (final tag in (widget.categories[selected.id] ?? const []).take(2))
+                                  RdChip(tag.label, small: true),
+                              ],
+                            ),
+                          ],
                         ),
-                      Row(
-                        spacing: 6,
-                        children: [
-                          RdChip(
-                            (_degree[selected.id] ?? 0) == 0
-                                ? 'No links yet'
-                                : '${_degree[selected.id]} links',
-                            small: true,
-                          ),
-                          for (final tag in (widget.categories[selected.id] ?? const []).take(2))
-                            RdChip(tag.label, small: true),
-                        ],
                       ),
+                      RdButton(context.l10n.rdOpen, full: false, onPressed: () => context.push('/note/${selected.id}')),
                     ],
                   ),
                 ),
-                RdButton(context.l10n.rdOpen, full: false, onPressed: () => context.push('/note/${selected.id}')),
-              ],
-            ),
-          ),
+        ),
       ],
     );
   }

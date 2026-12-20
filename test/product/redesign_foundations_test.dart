@@ -26,7 +26,7 @@ void main() {
   test('semantic theme backgrounds follow Warm Editorial Paper and Espresso Ink tokens', () {
     for (final (dark, bg, surface, text) in [
       (false, 'f7f5f0', 'ffffff', '1a1916'),
-      (true, '141311', '1d1b18', 'f3f0e8'),
+      (true, '171513', '1f1d1a', 'f3f0e8'),
     ]) {
       final c = RdColors(dark);
       expect(c.bg, Color(int.parse('ff$bg', radix: 16)));

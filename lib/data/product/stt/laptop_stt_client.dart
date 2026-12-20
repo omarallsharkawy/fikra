@@ -20,6 +20,7 @@ class LaptopSttStatus {
     this.vramFreeMb,
     this.lanEnabled = false,
     this.authRequired = false,
+    this.tokenValid,
     this.warnings = const [],
   });
 
@@ -33,6 +34,7 @@ class LaptopSttStatus {
     vramFreeMb: (json['vram_free_mb'] as num?)?.toInt(),
     lanEnabled: json['lan_enabled'] as bool? ?? false,
     authRequired: json['auth_required'] as bool? ?? false,
+    tokenValid: json['token_valid'] as bool?,
     warnings: [for (final item in (json['warnings'] as List? ?? const [])) if (item is String) item],
   );
 
@@ -45,6 +47,7 @@ class LaptopSttStatus {
   final int? vramFreeMb;
   final bool lanEnabled;
   final bool authRequired;
+  final bool? tokenValid;
   final List<String> warnings;
 }
 
@@ -139,12 +142,19 @@ class LaptopSttClient {
     return uri;
   }
 
-  Future<LaptopSttStatus> health(String rawUrl) async {
+  Future<LaptopSttStatus> health(String rawUrl, {String token = ''}) async {
     final base = normalizeEndpoint(rawUrl);
+    final trimmed = token.trim();
+    final target = trimmed.isEmpty
+        ? base.resolve('/health')
+        : base.resolve('/health').replace(queryParameters: {'token': trimmed});
     try {
       final res = await _dio.get<Map<String, dynamic>>(
-        base.resolve('/health').toString(),
-        options: Options(receiveTimeout: const Duration(seconds: 6)),
+        target.toString(),
+        options: Options(
+          receiveTimeout: const Duration(seconds: 6),
+          headers: {if (trimmed.isNotEmpty) 'X-Fikrah-Token': trimmed},
+        ),
       );
       final data = res.data;
       if (data == null) throw const ProductFailure(FailureKind.unavailable);
@@ -166,8 +176,18 @@ class LaptopSttClient {
       path: '/ws/live',
       queryParameters: params,
     );
-    final socket = await WebSocket.connect(wsUri.toString()).timeout(const Duration(seconds: 6));
-    return _WebSocketSttTransport(socket);
+    try {
+      final socket = await WebSocket.connect(wsUri.toString()).timeout(const Duration(seconds: 6));
+      return _WebSocketSttTransport(socket);
+    } on WebSocketException catch (e) {
+      final msg = e.message.toLowerCase();
+      if (msg.contains('403') || msg.contains('not upgraded to websocket')) {
+        throw const FormatException(
+          'Pairing token missing or wrong. Open Me → Local STT (Laptop) and enter the Wi-Fi pairing token.',
+        );
+      }
+      rethrow;
+    }
   }
 
   /// Uploads a short or long audio file for Silero-VAD chunked transcription with SSE progress.

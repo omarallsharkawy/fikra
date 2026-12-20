@@ -19,6 +19,7 @@ import '../account/profile_controller.dart';
 import '../account/profile_name_sheet.dart';
 import 'idea_card.dart';
 import 'product_widgets.dart';
+import 'project_controls.dart';
 import 'note_undo_feedback.dart';
 
 final _placeholderTitlePattern = RegExp('placeholder|no substantive', caseSensitive: false);
@@ -111,39 +112,9 @@ class _ProductNotesScreenState extends ConsumerState<ProductNotesScreen> {
         title: l.notesTitle,
         trailing: w.selected == null
             ? null
-            : Semantics(
-                button: true,
-                label: l.projectsTitle,
-                child: InkWell(
-                  key: const ValueKey('home-project-pill'),
-                  borderRadius: BorderRadius.circular(99),
-                  onTap: () => context.push('/settings/projects'),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 38, maxWidth: 132),
-                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: context.rd.surface,
-                      borderRadius: BorderRadius.circular(99),
-                      border: Border.all(color: context.rd.line),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 4,
-                      children: [
-                        Flexible(
-                          child: RdText(
-                            w.selected!.name,
-                            size: 13,
-                            weight: FontWeight.w500,
-                            height: 1.2,
-                            lines: 1,
-                          ),
-                        ),
-                        Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: context.rd.muted),
-                      ],
-                    ),
-                  ),
-                ),
+            : ProjectSwitcherPill(
+                key: const ValueKey('home-project-pill'),
+                workspace: w,
               ),
         body: RefreshIndicator(
           onRefresh: () async {
@@ -412,7 +383,11 @@ class _NotesSearchControls extends StatelessWidget {
                     onTabSelected(tab);
                     if (tab == _NotesTab.all) onTagSelected(null);
                   },
-                  child: Container(
+                  child: AnimatedContainer(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
                     constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
                     alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(horizontal: 2),

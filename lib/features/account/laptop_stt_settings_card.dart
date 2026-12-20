@@ -71,6 +71,7 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
   final TextEditingController _tokenController = TextEditingController();
   bool _syncedInitial = false;
   bool _testing = false;
+  bool _hideToken = true;
   String? _statusLine;
   bool _statusOk = false;
   List<String> _readyBadges = const [];
@@ -142,7 +143,7 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
         lanUrl: isLanUrl ? url : null,
         token: token,
       );
-      final status = await ref.read(laptopSttClientProvider).health(url);
+      final status = await ref.read(laptopSttClientProvider).health(url, token: token);
       if (!mounted) return;
       final vram = status.vramFreeMb == null ? '' : ' · ${status.vramFreeMb} MiB free VRAM';
       final badges = [
@@ -152,11 +153,13 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
         if (status.lanEnabled) 'Wi-Fi LAN',
         if (status.authRequired) 'Token ON',
       ];
-      final tokenWarning = status.authRequired && token.isEmpty ? ' (enter pairing token!)' : '';
+      final badToken = status.tokenValid == false || (isLanUrl && status.authRequired && token.isEmpty);
       setState(() {
-        _statusOk = status.ok && !(status.authRequired && token.isEmpty);
+        _statusOk = status.ok && !badToken;
         _readyBadges = badges;
-        _statusLine = status.ok ? 'Connected$vram$tokenWarning' : 'Server online, check models/ffmpeg';
+        _statusLine = badToken
+            ? 'Reachable, but pairing token is missing or wrong.'
+            : (status.ok ? 'Connected$vram' : 'Server online, check models/ffmpeg');
       });
     } on FormatException catch (e) {
       if (!mounted) return;
@@ -233,6 +236,15 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
               hintText: isLan ? _defaultLanHint : ProductPreferencesStore.defaultLaptopSttUrl,
               isDense: true,
             ),
+            onChanged: (value) {
+              final trimmed = value.trim();
+              if (trimmed.isEmpty) return;
+              final lanInput = trimmed.contains('192.168.') || trimmed.contains('10.') || RegExp(r'://172\.(1[6-9]|2\d|3[0-1])\.').hasMatch(trimmed);
+              ref.read(laptopSttSettingsProvider.notifier).saveUrl(
+                trimmed,
+                lanUrl: lanInput ? trimmed : null,
+              );
+            },
             onSubmitted: (value) => ref.read(laptopSttSettingsProvider.notifier).saveUrl(
               value,
               lanUrl: isLan ? value : null,
@@ -242,11 +254,18 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
             key: const ValueKey('laptop-stt-token-field'),
             controller: _tokenController,
             content: InputContent.identifier,
-            decoration: const InputDecoration(
+            obscureText: _hideToken,
+            decoration: InputDecoration(
               labelText: 'Pairing token (required for --lan)',
               hintText: 'Leave empty for USB mode',
               isDense: true,
+              suffixIcon: IconButton(
+                tooltip: _hideToken ? context.l10n.rdShow : context.l10n.rdHide,
+                onPressed: () => setState(() => _hideToken = !_hideToken),
+                icon: Icon(_hideToken ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 18),
+              ),
             ),
+            onChanged: (value) => ref.read(laptopSttSettingsProvider.notifier).saveToken(value),
             onSubmitted: (value) => ref.read(laptopSttSettingsProvider.notifier).saveToken(value),
           ),
           RdButton(

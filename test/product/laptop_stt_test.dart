@@ -121,11 +121,11 @@ void main() {
     );
     expect(find.byKey(const ValueKey('laptop-stt-hide')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('laptop-stt-hide')));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('laptop-stt-inline-preview')), findsNothing);
     expect(find.byKey(const ValueKey('laptop-stt-expand')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('laptop-stt-expand')));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('laptop-stt-inline-preview')), findsOneWidget);
 
     controller.handleEventForTest(const LiveSttDelta(segmentId: 0, committed: 'كلام مهم', tentative: ''));

@@ -16,6 +16,7 @@ import '../../core/widgets/redesign_widgets.dart';
 import '../../core/widgets/smart_input.dart';
 import '../../core/widgets/smart_text.dart';
 import '../../data/product/models.dart';
+import '../../data/product/product_preferences.dart';
 import '../../data/product/stt/laptop_stt_client.dart';
 import '../../l10n/localizations.dart';
 import '../workspace/product_widgets.dart';
@@ -133,10 +134,24 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
       useLocal: currentLocal,
       localMode: _localMode,
       serverUrl: sttSettings.url,
+      lanUrl: sttSettings.lanUrl,
+      token: sttSettings.token,
       isLan: sttSettings.isLan,
       client: ref.read(laptopSttClientProvider),
       onSelectEngine: (nextLocal) => setState(() => _useLocalOverride = nextLocal),
       onSelectMode: (nextMode) => setState(() => _localMode = nextMode),
+      onSwitchTransport: (lan) async {
+        final current = ref.read(laptopSttSettingsProvider);
+        final nextUrl = lan
+            ? (current.lanUrl.isNotEmpty ? current.lanUrl : 'http://192.168.1.4:8765')
+            : ProductPreferencesStore.defaultLaptopSttUrl;
+        await ref.read(laptopSttSettingsProvider.notifier).saveUrl(
+          nextUrl,
+          lanUrl: lan ? nextUrl : current.lanUrl,
+          token: current.token,
+        );
+        return nextUrl;
+      },
     ),
   );
   void _consume(ProductRuntime r) {
@@ -403,32 +418,51 @@ class _ComposerTopBar extends StatelessWidget {
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 10),
       child: Row(
-        spacing: 4,
         children: [
           RdIconButton('x', key: const ValueKey('composer-close'), label: l.rdCancel, onPressed: onClose),
-          if (canUndo)
-            IconButton(
-              key: const ValueKey('composer-undo'),
-              tooltip: l.rdUndo,
-              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-              padding: EdgeInsets.zero,
-              onPressed: locked ? null : onUndo,
-              icon: Icon(Icons.undo_rounded, size: 20, color: context.rd.lime),
-            ),
+          AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: !canUndo
+                ? const SizedBox.shrink(key: ValueKey('composer-undo-empty'))
+                : Padding(
+                    key: const ValueKey('composer-undo'),
+                    padding: const EdgeInsetsDirectional.only(start: 4),
+                    child: IconButton(
+                      tooltip: l.rdUndo,
+                      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                      padding: EdgeInsets.zero,
+                      onPressed: locked ? null : onUndo,
+                      icon: Icon(Icons.undo_rounded, size: 20, color: context.rd.lime),
+                    ),
+                  ),
+          ),
           ValueListenableBuilder<bool>(
             valueListenable: w.draftHasContentListenable,
             builder: (context, hasContent, _) => ValueListenableBuilder<int>(
               valueListenable: w.draftListenable,
               builder: (context, _, _) {
                 final hasAny = hasContent || w.draft.title.trim().isNotEmpty;
-                if (!hasAny) return const SizedBox.shrink();
-                return IconButton(
-                  key: const ValueKey('composer-clear'),
-                  tooltip: l.rdStartOver,
-                  constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                  padding: EdgeInsets.zero,
-                  onPressed: locked ? null : onClear,
-                  icon: Icon(Icons.restart_alt_rounded, size: 20, color: context.rd.muted),
+                return AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 160),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  child: !hasAny
+                      ? const SizedBox.shrink(key: ValueKey('composer-clear-empty'))
+                      : Padding(
+                          key: const ValueKey('composer-clear'),
+                          padding: const EdgeInsetsDirectional.only(start: 4),
+                          child: IconButton(
+                            tooltip: l.rdStartOver,
+                            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                            padding: EdgeInsets.zero,
+                            onPressed: locked ? null : onClear,
+                            icon: Icon(Icons.restart_alt_rounded, size: 20, color: context.rd.muted),
+                          ),
+                        ),
                 );
               },
             ),
@@ -1004,17 +1038,23 @@ class _SttEngineSheet extends StatefulWidget {
     required this.useLocal,
     required this.localMode,
     required this.serverUrl,
+    required this.lanUrl,
+    required this.token,
     required this.isLan,
     required this.client,
     required this.onSelectEngine,
     required this.onSelectMode,
+    required this.onSwitchTransport,
   });
   final bool useLocal, isLan;
   final String localMode;
   final String serverUrl;
+  final String lanUrl;
+  final String token;
   final LaptopSttClient client;
   final ValueChanged<bool> onSelectEngine;
   final ValueChanged<String> onSelectMode;
+  final Future<String> Function(bool lan) onSwitchTransport;
 
   @override
   State<_SttEngineSheet> createState() => _SttEngineSheetState();
@@ -1023,9 +1063,22 @@ class _SttEngineSheet extends StatefulWidget {
 class _SttEngineSheetState extends State<_SttEngineSheet> {
   late bool _useLocal = widget.useLocal;
   late String _mode = widget.localMode;
+  late bool _isLan = widget.isLan;
+  late String _serverUrl = widget.serverUrl;
   bool _checking = false;
   String? _status;
   bool _ok = false;
+
+  Future<void> _switchTransport(bool lan) async {
+    final nextUrl = await widget.onSwitchTransport(lan);
+    if (!mounted) return;
+    setState(() {
+      _isLan = lan;
+      _serverUrl = nextUrl;
+      _status = null;
+      _ok = false;
+    });
+  }
 
   Future<void> _checkServer() async {
     setState(() {
@@ -1033,13 +1086,17 @@ class _SttEngineSheetState extends State<_SttEngineSheet> {
       _status = null;
     });
     try {
-      final res = await widget.client.health(widget.serverUrl);
+      final token = widget.token.trim();
+      final res = await widget.client.health(_serverUrl, token: token);
       if (!mounted) return;
       final vram = res.vramFreeMb == null ? '' : ' · ${res.vramFreeMb} MiB free';
-      final link = widget.isLan ? 'Wi-Fi' : 'USB';
+      final link = _isLan ? 'Wi-Fi' : 'USB';
+      final badToken = res.tokenValid == false || (_isLan && res.authRequired && token.isEmpty);
       setState(() {
-        _ok = res.ok;
-        _status = res.ok
+        _ok = res.ok && !badToken;
+        _status = badToken
+            ? '$link reachable, but pairing token is missing or wrong (Me → Local STT).'
+            : res.ok
             ? '$link OK · Nano ${res.liveDevice.toUpperCase()} · 2B ${res.refineDevice.toUpperCase()}$vram'
             : 'Server online, check models';
       });
@@ -1047,7 +1104,7 @@ class _SttEngineSheetState extends State<_SttEngineSheet> {
       if (!mounted) return;
       setState(() {
         _ok = false;
-        _status = widget.isLan
+        _status = _isLan
             ? 'Wi-Fi LAN offline — run start.sh --lan & check token'
             : 'USB tunnel offline — run start.sh & adb reverse';
       });
@@ -1059,6 +1116,7 @@ class _SttEngineSheetState extends State<_SttEngineSheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.rd;
+    final hasToken = widget.token.trim().isNotEmpty;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1066,7 +1124,7 @@ class _SttEngineSheetState extends State<_SttEngineSheet> {
       children: [
         RdText(context.l10n.sttEngineTitle, size: 17, weight: FontWeight.w700),
         RdText(
-          'Switch between Cloud API and your laptop GPU (${widget.isLan ? "Wi-Fi LAN" : "USB"}) right here. Configure URL/token in Me → Local STT.',
+          'Switch between Cloud API and your laptop GPU (${_isLan ? "Wi-Fi LAN" : "USB"}) right here. Configure URL/token in Me → Local STT.',
           size: 13,
           color: c.muted,
         ),
@@ -1085,6 +1143,19 @@ class _SttEngineSheetState extends State<_SttEngineSheet> {
             color: c.muted,
           )
         else ...[
+          RdSegments<bool>(
+            values: const {false: 'USB (adb)', true: 'Wi-Fi LAN'},
+            selected: _isLan,
+            onChanged: (lan) => _switchTransport(lan),
+          ),
+          if (_isLan)
+            RdText(
+              hasToken
+                  ? 'Pairing token configured · $_serverUrl'
+                  : 'Pairing token missing — set it in Me → Local STT (Laptop).',
+              size: 12,
+              color: hasToken ? c.muted : c.red,
+            ),
           RdText(context.l10n.sttLocalModelMode, size: 13, weight: FontWeight.w600),
           RdSegments<String>(
             values: const {'hybrid': 'Hybrid', 'nano': 'Nano fast', '2b': 'Cohere 2B'},

@@ -396,7 +396,7 @@ class RdChip extends StatelessWidget {
   }
 }
 
-class RdCard extends StatelessWidget {
+class RdCard extends StatefulWidget {
   const RdCard({
     super.key,
     required this.child,
@@ -412,22 +412,47 @@ class RdCard extends StatelessWidget {
   final bool ai;
   final double padding, margin, borderWidth;
   final Color? borderColor;
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: margin),
-    child: Material(
-      color: ai ? context.rd.purpleSoft : context.rd.surface,
+  State<RdCard> createState() => _RdCardState();
+}
+
+class _RdCardState extends State<RdCard> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final card = Material(
+      color: widget.ai ? context.rd.purpleSoft : context.rd.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: borderColor ?? (ai ? context.rd.purple : context.rd.line), width: borderWidth),
+        side: BorderSide(
+          color: widget.borderColor ?? (widget.ai ? context.rd.purple : context.rd.line),
+          width: widget.borderWidth,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onTap,
-        child: Padding(padding: EdgeInsets.all(padding + 1), child: child),
+        onTap: widget.onTap,
+        onTapDown: widget.onTap == null ? null : (_) => setState(() => _pressed = true),
+        onTapCancel: widget.onTap == null ? null : () => setState(() => _pressed = false),
+        onTapUp: widget.onTap == null ? null : (_) => setState(() => _pressed = false),
+        child: Padding(padding: EdgeInsets.all(widget.padding + 1), child: widget.child),
       ),
-    ),
-  );
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: widget.margin),
+      child: widget.onTap == null
+          ? card
+          : AnimatedScale(
+              scale: _pressed ? 0.985 : 1.0,
+              duration: reduced ? Duration.zero : const Duration(milliseconds: 110),
+              curve: Curves.easeOutCubic,
+              child: card,
+            ),
+    );
+  }
 }
 
 class RdPage extends StatelessWidget {

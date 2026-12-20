@@ -10,6 +10,7 @@ import '../../core/widgets/smart_input.dart';
 import '../../data/product/models.dart';
 import '../../l10n/localizations.dart';
 import '../workspace/product_widgets.dart';
+import '../workspace/project_controls.dart';
 import 'conversation_controller.dart';
 
 class ProductConversationScreen extends StatefulWidget {
@@ -182,7 +183,11 @@ class _ProductConversationScreenState extends State<ProductConversationScreen> {
                           l.rdChips1,
                           l.rdChips2,
                           for (final n in w.notes.where((n) => (n.title ?? '').trim().isNotEmpty).take(1))
-                            l.askSuggestion(n.title!.trim()),
+                            l.askSuggestion(
+                              n.title!.trim().characters.length > 20
+                                  ? '${n.title!.trim().characters.take(20).toString().trimRight()}…'
+                                  : n.title!.trim(),
+                            ),
                         ])
                           _ConversationChip(
                             q,
@@ -227,33 +232,12 @@ class _ProductConversationScreenState extends State<ProductConversationScreen> {
       final lineHeight = MediaQuery.textScalerOf(context).scale(15) * 1.6;
       final composerLines = ((visibleHeight - 68 - 46 - 80) / lineHeight).floor().clamp(1, 5);
       return RdPage(
-        title: l.rdAsktt,
+        title: l.rdAsk,
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 6,
           children: [
-            if (w.selected != null)
-              InkWell(
-                borderRadius: BorderRadius.circular(99),
-                onTap: () => context.push('/settings/projects'),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 38, maxWidth: 108),
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: context.rd.surface,
-                    borderRadius: BorderRadius.circular(99),
-                    border: Border.all(color: context.rd.line),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 3,
-                    children: [
-                      Flexible(child: RdText(w.selected!.name, size: 12.5, weight: FontWeight.w500, height: 1.2, lines: 1)),
-                      Icon(Icons.keyboard_arrow_down_rounded, size: 15, color: context.rd.muted),
-                    ],
-                  ),
-                ),
-              ),
+            if (w.selected != null) ProjectSwitcherPill(workspace: w, maxWidth: 108, compact: true),
             RdIconButton(
               'plus',
               key: const ValueKey('new-conversation'),
@@ -571,17 +555,28 @@ class _ChatComposerState extends State<_ChatComposer> {
                         icon: Icon(Icons.stop_rounded, color: context.rd.red),
                       ),
                     ),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: canSend ? context.rd.lime : context.rd.surface2,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: RdIconButton(
-                      'send',
-                      key: const ValueKey('send-chat'),
-                      label: context.l10n.productSend,
-                      color: canSend ? context.rd.onLime : context.rd.muted,
-                      onPressed: canSend ? widget.onSend : null,
+                  AnimatedScale(
+                    scale: canSend ? 1.0 : 0.94,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    child: AnimatedContainer(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
+                      decoration: BoxDecoration(
+                        color: canSend ? context.rd.lime : context.rd.surface2,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: RdIconButton(
+                        'send',
+                        key: const ValueKey('send-chat'),
+                        label: context.l10n.productSend,
+                        color: canSend ? context.rd.onLime : context.rd.muted,
+                        onPressed: canSend ? widget.onSend : null,
+                      ),
                     ),
                   ),
                 ],

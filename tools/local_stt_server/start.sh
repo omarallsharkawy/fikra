@@ -17,8 +17,16 @@ PORT="${FIKRAH_STT_PORT:-8765}"
 if [[ "$LAN_MODE" -eq 1 ]]; then
   HOST="${FIKRAH_STT_HOST:-0.0.0.0}"
   export FIKRAH_STT_LAN=1
+  TOKEN_FILE="$SCRIPT_DIR/.lan_token"
   if [[ -z "${FIKRAH_STT_TOKEN:-}" ]]; then
-    FIKRAH_STT_TOKEN="$("$VENV_PY" -c 'import secrets; print(secrets.token_hex(6))')"
+    if [[ -s "$TOKEN_FILE" ]]; then
+      FIKRAH_STT_TOKEN="$(tr -d '[:space:]' < "$TOKEN_FILE")"
+    else
+      FIKRAH_STT_TOKEN="$("$VENV_PY" -c 'import secrets; print(secrets.token_hex(6))')"
+      umask 077
+      printf '%s\n' "$FIKRAH_STT_TOKEN" > "$TOKEN_FILE"
+      chmod 600 "$TOKEN_FILE"
+    fi
   fi
   export FIKRAH_STT_TOKEN
 else

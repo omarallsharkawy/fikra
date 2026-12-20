@@ -8,6 +8,214 @@ import '../../core/theme/redesign_tokens.dart';
 import '../../core/widgets/fikra_widgets.dart';
 import '../../core/widgets/redesign_widgets.dart';
 import 'product_widgets.dart';
+import 'workspace_controller.dart';
+
+/// Animated project switcher pill with rotating chevron and modal quick-switcher sheet.
+class ProjectSwitcherPill extends StatefulWidget {
+  const ProjectSwitcherPill({
+    super.key,
+    required this.workspace,
+    this.maxWidth = 132,
+    this.compact = false,
+  });
+  final WorkspaceController workspace;
+  final double maxWidth;
+  final bool compact;
+
+  @override
+  State<ProjectSwitcherPill> createState() => _ProjectSwitcherPillState();
+}
+
+class _ProjectSwitcherPillState extends State<ProjectSwitcherPill> {
+  bool _open = false;
+  bool _pressed = false;
+
+  Future<void> _showSwitcher() async {
+    final w = widget.workspace;
+    if (w.selected == null || _open) return;
+    setState(() => _open = true);
+    try {
+      await rdSheet<void>(
+        context,
+        child: _ProjectQuickSwitchSheet(workspace: w),
+      );
+    } finally {
+      if (mounted) setState(() => _open = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget.workspace;
+    final selected = w.selected;
+    if (selected == null) return const SizedBox.shrink();
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final duration = reduced ? Duration.zero : const Duration(milliseconds: 200);
+    return Semantics(
+      button: true,
+      label: context.l10n.projectsTitle,
+      child: AnimatedScale(
+        scale: _pressed ? 0.95 : 1.0,
+        duration: reduced ? Duration.zero : const Duration(milliseconds: 120),
+        curve: Curves.easeOutCubic,
+        child: Material(
+          color: context.rd.surface,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: _open ? (context.rd.dark ? context.rd.limeBright : context.rd.lime) : context.rd.line,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTapDown: (_) => setState(() => _pressed = true),
+            onTapCancel: () => setState(() => _pressed = false),
+            onTapUp: (_) => setState(() => _pressed = false),
+            onTap: _showSwitcher,
+            child: Container(
+              constraints: BoxConstraints(minHeight: 38, maxWidth: widget.maxWidth),
+              padding: EdgeInsets.symmetric(horizontal: widget.compact ? 11 : 13, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: widget.compact ? 3 : 4,
+                children: [
+                  Flexible(
+                    child: RdText(
+                      selected.name,
+                      size: widget.compact ? 12.5 : 13,
+                      weight: FontWeight.w500,
+                      height: 1.2,
+                      lines: 1,
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: _open ? 0.5 : 0.0,
+                    duration: duration,
+                    curve: Curves.easeOutCubic,
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: widget.compact ? 15 : 16,
+                      color: context.rd.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProjectQuickSwitchSheet extends StatelessWidget {
+  const _ProjectQuickSwitchSheet({required this.workspace});
+  final WorkspaceController workspace;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n, c = context.rd;
+    final accent = c.dark ? c.limeBright : c.lime;
+    return ListenableBuilder(
+      listenable: workspace,
+      builder: (context, _) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: RdText(l.projectsTitle, size: 22, height: 1.25, weight: FontWeight.w600, serif: true),
+              ),
+              RdIconButton('x', label: l.rdCancel, onPressed: () => Navigator.of(context).pop()),
+            ],
+          ),
+          for (final project in workspace.projects)
+            Builder(
+              builder: (context) {
+                final selected = project.id == workspace.selectedProjectId;
+                return Material(
+                  key: ValueKey('quick-project-${project.id}'),
+                  color: selected ? accent.withValues(alpha: c.dark ? 0.14 : 0.10) : c.surface2,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(color: selected ? accent.withValues(alpha: 0.7) : c.line, width: selected ? 1.4 : 1),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: workspace.busy || workspace.loading
+                        ? null
+                        : () {
+                            workspace.selectProject(project.id);
+                            Navigator.of(context).pop();
+                          },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      child: Row(
+                        spacing: 12,
+                        children: [
+                          Icon(
+                            selected ? Icons.check_circle_rounded : Icons.folder_outlined,
+                            size: 20,
+                            color: selected ? accent : c.muted,
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                RdText(project.name, size: 15.5, weight: FontWeight.w600, serif: true),
+                                if (project.isGeneral)
+                                  RdText(l.rdDefaultSpace, size: 11.5, color: c.muted),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          const Divider(height: 6),
+          Row(
+            spacing: 8,
+            children: [
+              Expanded(
+                child: RdButton(
+                  l.productNewProject,
+                  icon: 'plus',
+                  onPressed: workspace.busy || workspace.loading
+                      ? null
+                      : () async {
+                          final created = await rdSheet<String>(
+                            context,
+                            child: const _ProjectNameSheet(initialValue: '', rename: false),
+                          );
+                          if (created != null && context.mounted) {
+                            await workspace.saveProject(created);
+                            if (context.mounted) Navigator.of(context).pop();
+                          }
+                        },
+                ),
+              ),
+              RdButton(
+                l.rdManage,
+                primary: false,
+                full: false,
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  context.push('/settings/projects');
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class ProductProjectControls extends StatelessWidget {
   const ProductProjectControls({super.key, required this.runtime});

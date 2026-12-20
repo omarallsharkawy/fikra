@@ -16,5 +16,6 @@ test/**/failures/
 tools/local_stt_server/.venv/
 tools/local_stt_server/models/
 tools/local_stt_server/tmp/
+tools/local_stt_server/.lan_token
 tools/local_stt_server/**/__pycache__/
 *.pyc

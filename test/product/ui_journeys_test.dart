@@ -108,12 +108,13 @@ void main() {
     await tester.pumpAndSettle();
     final generalId = r.workspace.selectedProjectId;
     expect(find.byKey(const ValueKey('new-product-project')), findsNothing);
-    expect(find.textContaining('General'), findsNothing);
+    expect(find.byKey(const ValueKey('home-project-pill')), findsOneWidget);
+    expect(find.text('General'), findsOneWidget);
     final router = GoRouter.of(tester.element(find.byKey(const ValueKey('product-navigation'))));
     router.push('/settings');
     await tester.pumpAndSettle();
     await tapVisible(tester, find.byKey(const ValueKey('manage-product-projects')));
-    expect(find.byKey(ValueKey('select-project-$generalId')), findsNothing);
+    expect(find.byKey(ValueKey('select-project-$generalId')), findsOneWidget);
     await tapVisible(tester, find.byKey(const ValueKey('new-product-project')));
     await tester.enterText(find.byType(TextField), 'My project');
     await tester.tap(find.widgetWithText(TextButton, 'Save'));

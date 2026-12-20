@@ -204,46 +204,54 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
             selected: _mode,
             onChanged: (value) => setState(() => _mode = value),
           ),
-          if (_mode != _DiffMode.changes)
-            RdText(_mode == _DiffMode.before ? n.content : n.proposal!, selectable: true)
-          else
-            SmartText.rich(
-              TextSpan(
-                style: RdTokens.style(context, height: 1.75),
-                children: [
-                  for (final change in _changes)
-                    if (change.kind == DiffKind.same)
-                      TextSpan(text: change.text)
-                    else
-                      WidgetSpan(
-                        alignment: PlaceholderAlignment.baseline,
-                        baseline: TextBaseline.alphabetic,
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 2.5, vertical: 1),
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: change.kind == DiffKind.added ? context.rd.added : context.rd.removed,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            change.text.trim().isEmpty ? change.text : change.text.trim(),
-                            style: RdTokens.style(
-                              context,
-                              size: 14.5,
-                              height: 1.35,
-                              weight: change.kind == DiffKind.added ? FontWeight.w600 : FontWeight.w400,
-                              color: change.kind == DiffKind.added ? context.rd.addedText : context.rd.removedText,
-                            ).copyWith(
-                              decoration: change.kind == DiffKind.removed ? TextDecoration.lineThrough : null,
-                              decorationColor: context.rd.removedText,
+          AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: _mode != _DiffMode.changes
+                ? KeyedSubtree(
+                    key: ValueKey(_mode),
+                    child: RdText(_mode == _DiffMode.before ? n.content : n.proposal!, selectable: true),
+                  )
+                : SmartText.rich(
+                    TextSpan(
+                      style: RdTokens.style(context, height: 1.75),
+                      children: [
+                        for (final change in _changes)
+                          if (change.kind == DiffKind.same)
+                            TextSpan(text: change.text)
+                          else
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.baseline,
+                              baseline: TextBaseline.alphabetic,
+                              child: Container(
+                                margin: const EdgeInsets.symmetric(horizontal: 2.5, vertical: 1),
+                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: change.kind == DiffKind.added ? context.rd.added : context.rd.removed,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  change.text.trim().isEmpty ? change.text : change.text.trim(),
+                                  style: RdTokens.style(
+                                    context,
+                                    size: 14.5,
+                                    height: 1.35,
+                                    weight: change.kind == DiffKind.added ? FontWeight.w600 : FontWeight.w400,
+                                    color: change.kind == DiffKind.added ? context.rd.addedText : context.rd.removedText,
+                                  ).copyWith(
+                                    decoration: change.kind == DiffKind.removed ? TextDecoration.lineThrough : null,
+                                    decorationColor: context.rd.removedText,
+                                    decorationThickness: 2.0,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                      ),
-                ],
-              ),
-              key: const ValueKey('refinement-proposal'),
-            ),
+                      ],
+                    ),
+                    key: const ValueKey('refinement-proposal'),
+                  ),
+          ),
           const SizedBox(height: 12),
           Row(
             spacing: 8,
@@ -335,16 +343,31 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
                     ),
                   ),
                   if (note != null && w.supportsFavorite) ...[
-                    RdIconButton(
-                      'pin',
-                      key: const ValueKey('note-pin'),
-                      label: note.isFavorite ? l.rdUnpin : l.rdPin,
-                      circled: !note.isFavorite,
-                      filledBg: note.isFavorite ? (context.rd.dark ? context.rd.limeBright : context.rd.lime) : null,
-                      color: note.isFavorite ? context.rd.onLime : context.rd.muted,
-                      onPressed: w.busy || w.coolingDown || pending != null
-                          ? null
-                          : () => w.setFavorite(!note.isFavorite, reviewedNoteId: note.id),
+                    AnimatedContainer(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: note.isFavorite
+                            ? (context.rd.dark ? context.rd.limeBright : context.rd.lime)
+                            : context.rd.surface,
+                        border: Border.all(
+                          color: note.isFavorite
+                              ? (context.rd.dark ? context.rd.limeBright : context.rd.lime)
+                              : context.rd.line,
+                        ),
+                      ),
+                      child: RdIconButton(
+                        'pin',
+                        key: const ValueKey('note-pin'),
+                        label: note.isFavorite ? l.rdUnpin : l.rdPin,
+                        color: note.isFavorite ? context.rd.onLime : context.rd.muted,
+                        onPressed: w.busy || w.coolingDown || pending != null
+                            ? null
+                            : () => w.setFavorite(!note.isFavorite, reviewedNoteId: note.id),
+                      ),
                     ),
                     const SizedBox(width: 8),
                   ],

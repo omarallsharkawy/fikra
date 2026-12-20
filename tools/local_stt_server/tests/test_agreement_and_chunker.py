@@ -112,3 +112,32 @@ def test_token_ok_enforces_token_when_configured(monkeypatch):
     assert server._token_ok(None) is False
     monkeypatch.setattr(server, "cfg", server.cfg.__class__(**{**server.cfg.__dict__, "auth_token": ""}))
     assert server._token_ok(None) is True
+
+
+def test_health_reports_token_valid_without_leaking_secret(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    from tools.local_stt_server import server
+
+    monkeypatch.setattr(server, "cfg", server.cfg.__class__(**{**server.cfg.__dict__, "auth_token": "secret123", "host": "0.0.0.0"}))
+    monkeypatch.setattr(server.engine, "health", lambda: {"ok": True})
+
+    def make_req(host: str, headers: dict[str, str] | None = None, query: dict[str, str] | None = None):
+        return SimpleNamespace(
+            client=SimpleNamespace(host=host),
+            headers=headers or {},
+            query_params=query or {},
+        )
+
+    lan_missing = asyncio.run(server.health(make_req("192.168.1.3"), token=""))
+    lan_wrong = asyncio.run(server.health(make_req("192.168.1.3"), token="nope"))
+    lan_ok = asyncio.run(server.health(make_req("192.168.1.3"), token="secret123"))
+    lan_hdr = asyncio.run(server.health(make_req("192.168.1.3", headers={"x-fikrah-token": "secret123"}), token=""))
+    usb_ok = asyncio.run(server.health(make_req("127.0.0.1"), token=""))
+
+    assert lan_missing["token_valid"] is False
+    assert lan_wrong["token_valid"] is False
+    assert lan_ok["token_valid"] is True
+    assert lan_hdr["token_valid"] is True
+    assert usb_ok["token_valid"] is True
+    assert "secret123" not in str(lan_missing) and "secret123" not in str(lan_ok)

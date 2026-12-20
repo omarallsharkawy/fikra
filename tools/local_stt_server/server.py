@@ -126,10 +126,13 @@ def _token_ok(supplied: str | None, *, client_host: str | None = None) -> bool:
 
 
 @app.get("/health")
-async def health() -> dict:
+async def health(request: Request, token: str = "") -> dict:
     report = engine.health()
     report["lan_enabled"] = cfg.lan_enabled
     report["auth_required"] = bool(cfg.auth_token)
+    supplied = request.headers.get("x-fikrah-token") or token or request.query_params.get("token")
+    host = request.client.host if request.client else None
+    report["token_valid"] = _token_ok(supplied, client_host=host)
     return report
 
 

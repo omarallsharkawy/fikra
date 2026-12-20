@@ -13,6 +13,7 @@ import '../../core/widgets/redesign_widgets.dart';
 import '../../data/product/models.dart';
 import 'notes_screen.dart' show rdNoteTitle;
 import 'product_widgets.dart';
+import 'project_controls.dart';
 import 'note_graph.dart';
 
 export 'note_graph.dart' show ProductNoteGraph;
@@ -122,41 +123,7 @@ class _ProductGraphScreenState extends ConsumerState<ProductGraphScreen> {
       );
       return RdPage(
         title: l.rdMap,
-        trailing: w.selected == null
-            ? null
-            : Semantics(
-                button: true,
-                label: l.projectsTitle,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(99),
-                  onTap: () => context.push('/settings/projects'),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 38, maxWidth: 132),
-                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: context.rd.surface,
-                      borderRadius: BorderRadius.circular(99),
-                      border: Border.all(color: context.rd.line),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 4,
-                      children: [
-                        Flexible(
-                          child: RdText(
-                            w.selected!.name,
-                            size: 13,
-                            weight: FontWeight.w500,
-                            height: 1.2,
-                            lines: 1,
-                          ),
-                        ),
-                        Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: context.rd.muted),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+        trailing: w.selected == null ? null : ProjectSwitcherPill(workspace: w),
         children: [
           Padding(
             padding: const EdgeInsets.only(bottom: 8),

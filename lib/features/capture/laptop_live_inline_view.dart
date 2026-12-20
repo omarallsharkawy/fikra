@@ -53,46 +53,47 @@ class LaptopLiveInlineView extends StatelessWidget {
         c.phase == LaptopDictationPhase.refining || c.phase == LaptopDictationPhase.uploading;
     final accent = c.phase == LaptopDictationPhase.error ? context.rd.red : context.rd.purple;
 
-    if (c.minimized) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Material(
-          color: context.rd.surface2,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: accent.withValues(alpha: .5)),
-          ),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 6, 6),
-            child: Row(
-              spacing: 8,
-              children: [
-                Icon(c.phase == LaptopDictationPhase.error ? Icons.error_outline : Icons.graphic_eq, size: 16, color: accent),
-                Expanded(
-                  child: RdText(
-                    wordCount > 0 ? '$statusLabel · $wordCount w' : statusLabel,
-                    size: 12,
-                    weight: FontWeight.w600,
-                    color: accent,
-                    lines: 1,
-                  ),
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final Widget content = c.minimized
+        ? Padding(
+            key: const ValueKey('laptop-stt-minimized'),
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Material(
+              color: context.rd.surface2,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: accent.withValues(alpha: .5)),
+              ),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 6, 6),
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    Icon(c.phase == LaptopDictationPhase.error ? Icons.error_outline : Icons.graphic_eq, size: 16, color: accent),
+                    Expanded(
+                      child: RdText(
+                        wordCount > 0 ? '$statusLabel · $wordCount w' : statusLabel,
+                        size: 12,
+                        weight: FontWeight.w600,
+                        color: accent,
+                        lines: 1,
+                      ),
+                    ),
+                    TextButton(
+                      key: const ValueKey('laptop-stt-expand'),
+                      onPressed: c.toggleMinimized,
+                      child: RdText(context.l10n.rdShow, size: 12, weight: FontWeight.w600),
+                    ),
+                    if (c.phase == LaptopDictationPhase.listening)
+                      RdButton('Stop', key: const ValueKey('laptop-stt-stop'), full: false, onPressed: onStop),
+                  ],
                 ),
-                TextButton(
-                  key: const ValueKey('laptop-stt-expand'),
-                  onPressed: c.toggleMinimized,
-                  child: RdText(context.l10n.rdShow, size: 12, weight: FontWeight.w600),
-                ),
-                if (c.phase == LaptopDictationPhase.listening)
-                  RdButton('Stop', key: const ValueKey('laptop-stt-stop'), full: false, onPressed: onStop),
-              ],
+              ),
             ),
-          ),
-        ),
-      );
-    }
-
-    return RdCard(
-      ai: true,
+          )
+        : RdCard(
+            key: const ValueKey('laptop-stt-expanded'),
+            ai: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
@@ -179,6 +180,19 @@ class LaptopLiveInlineView extends StatelessWidget {
           ),
         ],
       ),
+    );
+    final switched = AnimatedSwitcher(
+      duration: reduced ? Duration.zero : const Duration(milliseconds: 200),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      child: content,
+    );
+    if (reduced) return switched;
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: switched,
     );
   }
 }
