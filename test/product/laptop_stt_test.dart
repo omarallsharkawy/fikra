@@ -9,18 +9,30 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test('LaptopSttClient.normalizeEndpoint allows loopback and dev LAN HTTP, rejects public/release LAN HTTP', () {
+  test('LaptopSttClient.normalizeEndpoint allows loopback and private LAN HTTP, rejects public/non-http', () {
     expect(LaptopSttClient.normalizeEndpoint('http://127.0.0.1:8765').port, 8765);
     expect(LaptopSttClient.normalizeEndpoint('http://localhost:8765').host, 'localhost');
-    expect(LaptopSttClient.normalizeEndpoint('http://192.168.1.4:8765', allowPrivateLan: true).host, '192.168.1.4');
-    expect(LaptopSttClient.normalizeEndpoint('http://10.0.0.12:8765', allowPrivateLan: true).host, '10.0.0.12');
+    expect(LaptopSttClient.normalizeEndpoint('http://192.168.1.4:8765').host, '192.168.1.4');
+    final bare = LaptopSttClient.normalizeEndpoint('192.168.1.4:8765');
+    expect(bare.scheme, 'http');
+    expect(bare.host, '192.168.1.4');
+    expect(bare.port, 8765);
+    expect(LaptopSttClient.normalizeEndpoint('http://10.0.0.12:8765').host, '10.0.0.12');
     expect(LaptopSttClient.normalizeEndpoint('https://stt.example.com').scheme, 'https');
     expect(
       () => LaptopSttClient.normalizeEndpoint('http://192.168.1.50:8765', allowPrivateLan: false),
       throwsFormatException,
     );
-    expect(() => LaptopSttClient.normalizeEndpoint('http://8.8.8.8:8765', allowPrivateLan: true), throwsFormatException);
+    expect(() => LaptopSttClient.normalizeEndpoint('http://8.8.8.8:8765'), throwsFormatException);
+    expect(() => LaptopSttClient.normalizeEndpoint('http://example.com:8765'), throwsFormatException);
     expect(() => LaptopSttClient.normalizeEndpoint('ftp://127.0.0.1:8765'), throwsFormatException);
+
+    expect(LaptopSttClient.isPrivateLanUrl('http://192.168.1.4:8765'), isTrue);
+    expect(LaptopSttClient.isPrivateLanUrl('10.0.0.5:8765'), isTrue);
+    expect(LaptopSttClient.isPrivateLanUrl('http://172.16.0.2:8765'), isTrue);
+    expect(LaptopSttClient.isPrivateLanUrl('http://127.0.0.1:8765'), isFalse);
+    expect(LaptopSttClient.isPrivateLanUrl('http://172.32.0.1:8765'), isFalse);
+    expect(LaptopSttClient.isPrivateLanUrl('http://8.8.8.8:8765'), isFalse);
   });
 
   test('ProductPreferencesStore persists laptop STT toggle and endpoint via SharedPreferences', () async {

@@ -500,6 +500,7 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
                       child: RdText(title, weight: FontWeight.w600, serif: true, lines: 1),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   if (note != null && w.supportsFavorite) ...[
                     AnimatedContainer(
                       duration: MediaQuery.disableAnimationsOf(context)

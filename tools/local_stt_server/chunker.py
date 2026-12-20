@@ -197,10 +197,10 @@ def pack_speech_chunks(
                         cur_end = span.end_s
                         pos = span.end_s
                     continue
-                if cur_end - cur_start >= 1.0:
+                if cur_end - cur_start > 0.05:
                     raw_chunks.append((cur_start, cur_end, cur_gap, cur_overlap))
                     prev_global_end = cur_end
-                    cur_start = None
+                cur_start = None
 
             piece_end = span.end_s if remaining <= max_sec else pos + max_sec
             overlapped = not first_piece
@@ -236,7 +236,7 @@ def stitch_chunks(
     pieces: list[tuple[AudioChunk, str]],
     *,
     paragraph_gap_sec: float = 2.0,
-    max_overlap_words: int = 8,
+    max_overlap_words: int = 12,
 ) -> str:
     """Merges chunk transcripts with overlap suffix-prefix dedup and pause paragraphs."""
     result_parts: list[str] = []

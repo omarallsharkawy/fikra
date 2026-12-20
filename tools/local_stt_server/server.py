@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import hmac
 import json
+import logging
 import shutil
 import tempfile
 import threading
@@ -33,6 +34,7 @@ from .chunker import (
 from .config import load_config
 from .engine import TranscribeEngine, pcm16_bytes_to_float32
 
+logger = logging.getLogger("uvicorn.error")
 cfg = load_config()
 engine = TranscribeEngine(cfg)
 _active_jobs: dict[str, threading.Event] = {}
@@ -58,6 +60,79 @@ def _normalize_mode(raw: str | None) -> str:
     return value if value in ("hybrid", "nano", "2b") else "hybrid"
 
 
+def _safe_log(msg: str, *args) -> None:
+    try:
+        logger.info(msg, *args)
+    except OSError:
+        pass
+
+
+def _transcribe_slice_resilient(
+    wav_path: Path,
+    work_dir: Path,
+    start_s: float,
+    end_s: float,
+    cancel_event: threading.Event,
+    *,
+    mode: str,
+    tag: str,
+    depth: int = 0,
+) -> tuple[str, str]:
+    """Transcribes [start_s, end_s], auto-splitting in half if the model repeats/truncates."""
+    if cancel_event.is_set():
+        raise asyncio.CancelledError()
+    slice_wav = work_dir / f"chunk_{tag}_d{depth}.wav"
+    status = "ok"
+    text = ""
+    try:
+        read_wav_pcm16_slice(wav_path, start_s, end_s, slice_wav)
+        for attempt in range(2):
+            if cancel_event.is_set():
+                raise asyncio.CancelledError()
+            try:
+                if hasattr(engine, "transcribe_refine_wav_with_status"):
+                    text, trunc = engine.transcribe_refine_wav_with_status(slice_wav, mode=mode)
+                else:
+                    text, trunc = engine.transcribe_refine_wav(slice_wav, mode=mode), None
+                status = trunc or "ok"
+                break
+            except Exception as err:
+                status = f"err:{type(err).__name__}"
+                if attempt == 1:
+                    _safe_log("[transcribe] slice %s [%.1f-%.1fs] error: %s", tag, start_s, end_s, err)
+                    return "", status
+    finally:
+        slice_wav.unlink(missing_ok=True)
+
+    # Auto-split looping/truncated chunks (e.g. songs, choruses, fast Arabic) down to ~5s halves.
+    span_s = end_s - start_s
+    if status in ("repetition", "truncated") and span_s > 6.0 and depth < 2:
+        mid = (start_s + end_s) / 2.0
+        half_overlap = 0.5
+        _safe_log(
+            "[transcribe] slice %s [%.1f-%.1fs] hit %s -> splitting into 2 halves",
+            tag,
+            start_s,
+            end_s,
+            status,
+        )
+        left_text, left_status = _transcribe_slice_resilient(
+            wav_path, work_dir, start_s, min(end_s, mid + half_overlap), cancel_event,
+            mode=mode, tag=f"{tag}a", depth=depth + 1,
+        )
+        right_text, right_status = _transcribe_slice_resilient(
+            wav_path, work_dir, max(start_s, mid - half_overlap), end_s, cancel_event,
+            mode=mode, tag=f"{tag}b", depth=depth + 1,
+        )
+        merged = stitch_chunks([
+            (AudioChunk(0, start_s, mid + half_overlap, overlaps_prev=False), left_text),
+            (AudioChunk(1, mid - half_overlap, end_s, overlaps_prev=True), right_text),
+        ])
+        if merged.strip():
+            return merged, f"split({left_status}+{right_status})"
+    return text, status
+
+
 def _run_chunked_transcription(
     wav_path: Path,
     duration_s: float,
@@ -66,6 +141,7 @@ def _run_chunked_transcription(
     on_progress=None,
     mode: str = "hybrid",
     vad_mode: str = "auto",
+    job_id: str = "",
 ) -> tuple[str, int]:
     """Segments a WAV via Silero VAD v6.2 + full-coverage fallback, then stitches overlaps."""
     if duration_s > cfg.max_audio_minutes * 60:
@@ -85,39 +161,65 @@ def _run_chunked_transcription(
         max_sec=cfg.chunk_max_sec,
         overlap_sec=cfg.chunk_overlap_sec,
     )
-    print(
-        f"[transcribe] duration={duration_s:.1f}s vad_mode={vad_mode} vad_spans={len(raw_spans)} covered_spans={len(spans)} chunks={len(chunks)} mode={mode}",
-        flush=True,
+    job_tag = job_id[:8] if job_id else "job"
+    _safe_log(
+        "[transcribe] %s duration=%.1fs vad_mode=%s vad_spans=%d covered_spans=%d chunks=%d max_sec=%.1f overlap=%.1f mode=%s",
+        job_tag,
+        duration_s,
+        vad_mode,
+        len(raw_spans),
+        len(spans),
+        len(chunks),
+        cfg.chunk_max_sec,
+        cfg.chunk_overlap_sec,
+        mode,
     )
     if not chunks:
         return "", 0
 
+    started = time.perf_counter()
     completed: list[tuple[AudioChunk, str]] = []
     engine.active_cancel_event = cancel_event
     try:
         for chunk in chunks:
             if cancel_event.is_set():
+                _safe_log("[transcribe] %s CANCELLED before chunk %d/%d", job_tag, chunk.index + 1, len(chunks))
                 raise asyncio.CancelledError()
-            slice_wav = work_dir / f"chunk_{chunk.index}.wav"
-            try:
-                read_wav_pcm16_slice(wav_path, chunk.start_s, chunk.end_s, slice_wav)
-                text = ""
-                for attempt in range(2):
-                    if cancel_event.is_set():
-                        raise asyncio.CancelledError()
-                    try:
-                        text = engine.transcribe_refine_wav(slice_wav, mode=mode)
-                        break
-                    except Exception:
-                        if attempt == 1:
-                            raise
-                completed.append((chunk, text))
-                merged = stitch_chunks(completed)
-                if on_progress is not None:
-                    on_progress(chunk.index + 1, len(chunks), merged)
-            finally:
-                slice_wav.unlink(missing_ok=True)
-        return stitch_chunks(completed), len(chunks)
+            t0 = time.perf_counter()
+            text, status = _transcribe_slice_resilient(
+                wav_path,
+                work_dir,
+                chunk.start_s,
+                chunk.end_s,
+                cancel_event,
+                mode=mode,
+                tag=f"{job_tag}_{chunk.index}",
+            )
+            elapsed_ms = int((time.perf_counter() - t0) * 1000)
+            _safe_log(
+                "[transcribe] %s chunk %d/%d [%.1f-%.1fs] status=%s chars=%d elapsed=%dms",
+                job_tag,
+                chunk.index + 1,
+                len(chunks),
+                chunk.start_s,
+                chunk.end_s,
+                status,
+                len(text),
+                elapsed_ms,
+            )
+            completed.append((chunk, text))
+            merged = stitch_chunks(completed)
+            if on_progress is not None:
+                on_progress(chunk.index + 1, len(chunks), merged)
+        final_text = stitch_chunks(completed)
+        _safe_log(
+            "[transcribe] %s DONE chunks=%d total_chars=%d elapsed=%dms",
+            job_tag,
+            len(chunks),
+            len(final_text),
+            int((time.perf_counter() - started) * 1000),
+        )
+        return final_text, len(chunks)
     finally:
         engine.active_cancel_event = None
 
@@ -196,7 +298,7 @@ async def transcribe_upload(
         started = time.perf_counter()
         try:
             text, count = await asyncio.to_thread(
-                _run_chunked_transcription, wav_path, duration_s, work_dir, cancel_event, None, selected_mode, selected_vad
+                _run_chunked_transcription, wav_path, duration_s, work_dir, cancel_event, None, selected_mode, selected_vad, job_id
             )
             return JSONResponse(
                 {
@@ -234,6 +336,7 @@ async def transcribe_upload(
                 ),
                 mode=selected_mode,
                 vad_mode=selected_vad,
+                job_id=job_id,
             )
             push(
                 {

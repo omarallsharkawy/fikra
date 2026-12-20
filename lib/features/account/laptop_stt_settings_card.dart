@@ -8,6 +8,7 @@ import '../../core/widgets/redesign_segments.dart';
 import '../../core/widgets/redesign_widgets.dart';
 import '../../core/widgets/smart_input.dart';
 import '../../data/product/product_preferences.dart';
+import '../../data/product/stt/laptop_stt_client.dart';
 import '../../l10n/localizations.dart';
 
 /// Compact Settings row that opens the opt-in Laptop Local STT modal sheet.
@@ -81,7 +82,10 @@ class _LaptopSttSheet extends ConsumerStatefulWidget {
 class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
   final TextEditingController _urlController = TextEditingController();
   final TextEditingController _tokenController = TextEditingController();
-  bool _syncedInitial = false;
+  final FocusNode _urlFocus = FocusNode();
+  final FocusNode _tokenFocus = FocusNode();
+  String? _lastSyncedUrl;
+  String? _lastSyncedToken;
   bool _testing = false;
   bool _hideToken = true;
   String? _statusLine;
@@ -123,6 +127,8 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
   void dispose() {
     _urlController.dispose();
     _tokenController.dispose();
+    _urlFocus.dispose();
+    _tokenFocus.dispose();
     super.dispose();
   }
 
@@ -132,6 +138,7 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
         ? (settings.lanUrl.isNotEmpty ? settings.lanUrl : _defaultLanHint)
         : ProductPreferencesStore.defaultLaptopSttUrl;
     _urlController.text = nextUrl;
+    _lastSyncedUrl = nextUrl;
     await ref.read(laptopSttSettingsProvider.notifier).saveUrl(
       nextUrl,
       lanUrl: lan ? nextUrl : settings.lanUrl,
@@ -144,7 +151,7 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
         ? ProductPreferencesStore.defaultLaptopSttUrl
         : _urlController.text.trim();
     final token = _tokenController.text.trim();
-    final isLanUrl = url.contains('192.168.') || url.contains('10.') || RegExp(r'://172\.(1[6-9]|2\d|3[0-1])\.').hasMatch(url);
+    final isLanUrl = LaptopSttClient.isPrivateLanUrl(url);
     setState(() {
       _testing = true;
       _statusLine = null;
@@ -197,10 +204,15 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(laptopSttSettingsProvider);
-    if (!_syncedInitial) {
-      _syncedInitial = true;
+    if (_lastSyncedUrl == null ||
+        (_lastSyncedUrl != settings.url && (!_urlFocus.hasFocus || _urlController.text == _lastSyncedUrl))) {
       _urlController.text = settings.url;
+      _lastSyncedUrl = settings.url;
+    }
+    if (_lastSyncedToken == null ||
+        (_lastSyncedToken != settings.token && (!_tokenFocus.hasFocus || _tokenController.text == _lastSyncedToken))) {
       _tokenController.text = settings.token;
+      _lastSyncedToken = settings.token;
     }
     final isLan = settings.isLan;
     return Column(
@@ -241,6 +253,7 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
           SmartInput(
             key: const ValueKey('laptop-stt-url-field'),
             controller: _urlController,
+            focusNode: _urlFocus,
             content: InputContent.identifier,
             keyboardType: TextInputType.url,
             decoration: InputDecoration(
@@ -251,7 +264,7 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
             onChanged: (value) {
               final trimmed = value.trim();
               if (trimmed.isEmpty) return;
-              final lanInput = trimmed.contains('192.168.') || trimmed.contains('10.') || RegExp(r'://172\.(1[6-9]|2\d|3[0-1])\.').hasMatch(trimmed);
+              final lanInput = LaptopSttClient.isPrivateLanUrl(trimmed);
               ref.read(laptopSttSettingsProvider.notifier).saveUrl(
                 trimmed,
                 lanUrl: lanInput ? trimmed : null,
@@ -265,6 +278,7 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
           SmartInput(
             key: const ValueKey('laptop-stt-token-field'),
             controller: _tokenController,
+            focusNode: _tokenFocus,
             content: InputContent.identifier,
             obscureText: _hideToken,
             decoration: InputDecoration(

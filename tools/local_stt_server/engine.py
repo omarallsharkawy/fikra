@@ -146,6 +146,16 @@ class TranscribeEngine:
             "vram_total_mb": fresh.vram_total_mb,
             "gpu_name": fresh.gpu_name,
             "free_disk_mb": fresh.free_disk_mb,
+            "limits": {
+                "live": {
+                    "max_audio_ms": getattr(getattr(self._live_session, "limits", None), "effective_max_audio_ms", None),
+                    "n_ctx": getattr(getattr(self._live_session, "limits", None), "effective_n_ctx", None),
+                },
+                "refine": {
+                    "max_audio_ms": getattr(getattr(self._refine_session, "limits", None), "effective_max_audio_ms", None),
+                    "n_ctx": getattr(getattr(self._refine_session, "limits", None), "effective_n_ctx", None),
+                },
+            },
             "warnings": self.preflight.warnings,
             "gpu_holders": [
                 {"pid": h.pid, "process_name": h.process_name, "used_mb": h.used_mb}
@@ -236,8 +246,10 @@ class TranscribeEngine:
             )
         return clean_transcript(res.text)
 
-    def transcribe_refine_pcm(self, pcm_f32: array.array, *, mode: str = "hybrid") -> str:
-        """High-accuracy Arabic + English pass directly from float32 PCM (avoids disk WAV I/O)."""
+    def transcribe_refine_pcm_with_status(
+        self, pcm_f32: array.array, *, mode: str = "hybrid"
+    ) -> tuple[str, str | None]:
+        """Runs high-accuracy STT and preserves partial text on truncation/repetition."""
         if mode == "nano":
             session = self._live_session or self._refine_session
             style = "clean" if session is self._live_session else "default"
@@ -245,20 +257,41 @@ class TranscribeEngine:
             session = self._refine_session or self._live_session
             style = "default"
         if session is None or len(pcm_f32) < 1600:
-            return ""
-        with self._lock:
-            res = session.run(
-                pcm_f32,
-                language=self.cfg.language,
-                transcript_style=style,
-                timestamps="none",
-            )
-        return clean_transcript(res.text)
+            return "", None
+        try:
+            with self._lock:
+                res = session.run(
+                    pcm_f32,
+                    language=self.cfg.language,
+                    transcript_style=style,
+                    timestamps="none",
+                )
+            return clean_transcript(res.text), None
+        except transcribe_cpp.OutputRepetition as err:
+            partial = getattr(err, "partial_result", None)
+            text = clean_transcript(getattr(partial, "text", None)) if partial is not None else ""
+            return text, "repetition"
+        except transcribe_cpp.OutputTruncated as err:
+            partial = getattr(err, "partial_result", None)
+            text = clean_transcript(getattr(partial, "text", None)) if partial is not None else ""
+            return text, "truncated"
+
+    def transcribe_refine_pcm(self, pcm_f32: array.array, *, mode: str = "hybrid") -> str:
+        """High-accuracy Arabic + English pass directly from float32 PCM (avoids disk WAV I/O)."""
+        text, _status = self.transcribe_refine_pcm_with_status(pcm_f32, mode=mode)
+        return text
+
+    def transcribe_refine_wav_with_status(
+        self, wav_path: Path, *, mode: str = "hybrid"
+    ) -> tuple[str, str | None]:
+        """Runs high-accuracy STT on a WAV file and reports truncation/repetition status."""
+        pcm, _ = read_wav_float32(wav_path)
+        return self.transcribe_refine_pcm_with_status(pcm, mode=mode)
 
     def transcribe_refine_wav(self, wav_path: Path, *, mode: str = "hybrid") -> str:
         """High-accuracy Arabic + English code-switching pass on Cohere Arabic 2B Q8_0."""
-        pcm, _ = read_wav_float32(wav_path)
-        return self.transcribe_refine_pcm(pcm, mode=mode)
+        text, _status = self.transcribe_refine_wav_with_status(wav_path, mode=mode)
+        return text
 
     def cancel_active(self) -> None:
         if self.active_cancel_event is not None:

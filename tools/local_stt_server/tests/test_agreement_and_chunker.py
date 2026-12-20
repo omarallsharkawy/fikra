@@ -173,6 +173,53 @@ def test_ensure_full_audio_coverage_recovers_song_gaps_and_skips_silence(tmp_pat
     assert any(s.start_s <= 180.5 and s.end_s >= 239.5 for s in covered)
     assert not any(s.start_s < 150.0 < s.end_s for s in covered)
 
-    chunks = pack_speech_chunks(covered, target_sec=22.0, max_sec=28.0, overlap_sec=0.4)
+    chunks = pack_speech_chunks(covered, target_sec=16.0, max_sec=20.0, overlap_sec=1.0)
     assert chunks[-1].end_s >= 239.5
-    assert len(chunks) >= 6
+    assert len(chunks) >= 9
+
+
+def test_pack_speech_chunks_keeps_short_leading_span_before_long_span():
+    spans = [SpeechSpan(0.0, 0.7), SpeechSpan(2.0, 45.0)]
+    chunks = pack_speech_chunks(spans, target_sec=16.0, max_sec=20.0, overlap_sec=1.0)
+    assert chunks[0].start_s == 0.0 and chunks[0].end_s == 0.7
+    assert chunks[-1].end_s == 45.0
+
+
+def test_run_chunked_transcription_auto_splits_repetition_and_keeps_all_chunks(tmp_path, monkeypatch):
+    import threading
+    import wave
+    from tools.local_stt_server import server
+
+    wav_path = tmp_path / "long.wav"
+    sr = 16000
+    duration_s = 60.0
+    with wave.open(str(wav_path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(bytes(int(sr * duration_s) * 2))
+
+    calls: list[float] = []
+
+    def fake_detect(_path):
+        return [SpeechSpan(0.0, duration_s)]
+
+    def fake_transcribe(slice_wav: Path, mode: str = "hybrid"):
+        with wave.open(str(slice_wav), "rb") as wf:
+            dur = wf.getnframes() / float(wf.getframerate())
+        calls.append(round(dur, 1))
+        # Simulate Cohere hitting repetition on full 20s first chunk, succeeding on 10s halves.
+        if len(calls) == 1 and dur > 15.0:
+            return "كرر", "repetition"
+        return f"جزء_{len(calls)}", None
+
+    monkeypatch.setattr(server.engine, "detect_speech_spans", fake_detect)
+    monkeypatch.setattr(server.engine, "transcribe_refine_wav_with_status", fake_transcribe, raising=False)
+    monkeypatch.setattr(server, "cfg", server.cfg.__class__(**{**server.cfg.__dict__, "chunk_target_sec": 16.0, "chunk_max_sec": 20.0, "chunk_overlap_sec": 1.0}))
+
+    text, count = server._run_chunked_transcription(
+        wav_path, duration_s, tmp_path, threading.Event(), mode="hybrid", vad_mode="off", job_id="test1234"
+    )
+    assert count >= 3
+    assert any(d < 12.0 for d in calls)
+    assert "جزء_2" in text and "جزء_3" in text

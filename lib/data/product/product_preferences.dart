@@ -188,10 +188,14 @@ class ProductPreferencesStore {
   Stream<({bool enabled, String url, String lanUrl, String token})> watchLaptopStt() =>
       Stream<({bool enabled, String url, String lanUrl, String token})>.multi((controller) {
         StreamSubscription<({bool enabled, String url, String lanUrl, String token})>? sub;
-        controller.onCancel = () => sub?.cancel();
+        var cancelled = false;
+        controller.onCancel = () {
+          cancelled = true;
+          return sub?.cancel();
+        };
         unawaited(
           _ensureLoaded().then((_) {
-            if (_disposed) {
+            if (cancelled || _disposed) {
               if (!controller.isClosed) unawaited(controller.close());
               return;
             }

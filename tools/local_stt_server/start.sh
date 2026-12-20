@@ -81,9 +81,20 @@ fi
 
 echo "USB endpoint: http://127.0.0.1:${PORT}"
 if [[ "$LAN_MODE" -eq 1 ]]; then
-  LAN_IP="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}' | head -n1 || true)"
-  echo "Wi-Fi LAN endpoint: http://${LAN_IP:-<your-laptop-ip>}:${PORT}"
+  LAN_IPS="$(ip -4 -o addr show scope global 2>/dev/null | awk '{split($4,a,"/"); print $2, a[1]}' || true)"
+  if [[ -n "$LAN_IPS" ]]; then
+    while read -r iface addr; do
+      echo "Wi-Fi/LAN endpoint (${iface}): http://${addr}:${PORT}"
+    done <<< "$LAN_IPS"
+  else
+    echo "Wi-Fi LAN endpoint: http://<your-laptop-ip>:${PORT}"
+  fi
   echo "Pairing token: ${FIKRAH_STT_TOKEN}"
+  if [[ -r /etc/ufw/ufw.conf ]] && grep -q '^ENABLED=yes' /etc/ufw/ufw.conf 2>/dev/null; then
+    if [[ -r /etc/ufw/user.rules ]] && ! grep -qE "dport ${PORT}.*192\.168\.0\.0/16|wlp0s20f3.*dport ${PORT}|dport ${PORT}.*wlp0s20f3" /etc/ufw/user.rules 2>/dev/null; then
+      echo "ℹ UFW is active — for phone hotspot / other Wi-Fi subnets run once: sudo ufw allow from 192.168.0.0/16 to any port ${PORT} proto tcp"
+    fi
+  fi
 fi
 echo "Starting server on http://${HOST}:${PORT} ..."
 exec "$VENV_PY" -m uvicorn tools.local_stt_server.server:app --host "$HOST" --port "$PORT"

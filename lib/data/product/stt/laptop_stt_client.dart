@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show kReleaseMode;
 
 import '../api/api_client.dart';
 import '../models.dart';
@@ -126,9 +125,29 @@ class LaptopSttClient {
     return a == 10 || (a == 192 && b == 168) || (a == 172 && b >= 16 && b <= 31);
   }
 
-  /// Validates that cleartext HTTP is used strictly for loopback (or RFC-1918 LAN in non-release builds).
-  static Uri normalizeEndpoint(String raw, {bool allowPrivateLan = !kReleaseMode}) {
-    final uri = Uri.tryParse(raw.trim());
+  static bool isPrivateLanUrl(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return false;
+    final candidate = trimmed.contains('://') ? trimmed : 'http://$trimmed';
+    final uri = Uri.tryParse(candidate);
+    if (uri == null || uri.host.isEmpty) return false;
+    return _isPrivateLanHost(uri.host);
+  }
+
+  /// Validates that cleartext HTTP is used strictly for loopback or RFC-1918 private LAN IPs.
+  static Uri normalizeEndpoint(String raw, {bool allowPrivateLan = true}) {
+    var trimmed = raw.trim();
+    if (trimmed.isNotEmpty && !trimmed.contains('://')) {
+      final probe = Uri.tryParse('http://$trimmed');
+      if (probe != null &&
+          (probe.host == '127.0.0.1' ||
+              probe.host == 'localhost' ||
+              probe.host == '::1' ||
+              _isPrivateLanHost(probe.host))) {
+        trimmed = 'http://$trimmed';
+      }
+    }
+    final uri = Uri.tryParse(trimmed);
     if (uri == null || uri.host.isEmpty || (uri.scheme != 'http' && uri.scheme != 'https')) {
       throw const FormatException('Enter a valid http://127.0.0.1:8765, private LAN IP, or https:// URL.');
     }
@@ -136,11 +155,15 @@ class LaptopSttClient {
     final isAllowedLan = allowPrivateLan && _isPrivateLanHost(uri.host);
     if (uri.scheme == 'http' && !isLoopback && !isAllowedLan) {
       throw const FormatException(
-        'HTTP is only allowed for 127.0.0.1 / localhost (or private Wi-Fi LAN in dev/profile builds). Use HTTPS otherwise.',
+        'HTTP is only allowed for 127.0.0.1 / localhost or private Wi-Fi LAN IPs. Use HTTPS otherwise.',
       );
     }
     return uri;
   }
+
+  String _unreachableMessage(String rawUrl, Uri base) => isPrivateLanUrl(rawUrl)
+      ? 'Cannot reach laptop over Wi-Fi (${base.host}:${base.port}). Check same Wi-Fi/hotspot, server start.sh --lan, and laptop firewall (port 8765).'
+      : 'Cannot reach laptop over USB (${base.host}:${base.port}). Run start.sh and adb reverse tcp:8765 tcp:8765.';
 
   Future<LaptopSttStatus> health(String rawUrl, {String token = ''}) async {
     final base = normalizeEndpoint(rawUrl);
@@ -160,6 +183,12 @@ class LaptopSttClient {
       if (data == null) throw const ProductFailure(FailureKind.unavailable);
       return LaptopSttStatus.fromJson(data);
     } on DioException catch (error) {
+      final code = error.response?.statusCode;
+      if (code == 401 || code == 403) {
+        throw const FormatException(
+          'Pairing token missing or wrong. Open Me → Local STT (Laptop) and enter the Wi-Fi pairing token.',
+        );
+      }
       throw ApiClient.fromDioException(error);
     }
   }
@@ -167,9 +196,10 @@ class LaptopSttClient {
   Future<LaptopSttTransport> openLive(String rawUrl, {String mode = 'hybrid', String token = ''}) async {
     final base = normalizeEndpoint(rawUrl);
     final wsScheme = base.scheme == 'https' ? 'wss' : 'ws';
+    final trimmed = token.trim();
     final params = <String, String>{
       'mode': mode,
-      if (token.trim().isNotEmpty) 'token': token.trim(),
+      if (trimmed.isNotEmpty) 'token': trimmed,
     };
     final wsUri = base.replace(
       scheme: wsScheme,
@@ -177,7 +207,11 @@ class LaptopSttClient {
       queryParameters: params,
     );
     try {
-      final socket = await WebSocket.connect(wsUri.toString()).timeout(const Duration(seconds: 6));
+      final socket = await WebSocket.connect(
+        wsUri.toString(),
+        headers: {if (trimmed.isNotEmpty) 'X-Fikrah-Token': trimmed},
+      ).timeout(const Duration(seconds: 6));
+      socket.pingInterval = const Duration(seconds: 15);
       return _WebSocketSttTransport(socket);
     } on WebSocketException catch (e) {
       final msg = e.message.toLowerCase();
@@ -187,6 +221,10 @@ class LaptopSttClient {
         );
       }
       rethrow;
+    } on TimeoutException {
+      throw FormatException(_unreachableMessage(rawUrl, base));
+    } on SocketException {
+      throw FormatException(_unreachableMessage(rawUrl, base));
     }
   }
 
@@ -222,7 +260,7 @@ class LaptopSttClient {
       if (body == null) throw const ProductFailure(FailureKind.unavailable);
       var buffer = '';
       String? finalText;
-      await for (final chunk in body.stream.map((bytes) => utf8.decode(bytes, allowMalformed: true))) {
+      await for (final chunk in body.stream.cast<List<int>>().transform(utf8.decoder)) {
         buffer += chunk.replaceAll('\r\n', '\n');
         var split = buffer.indexOf('\n\n');
         while (split != -1) {
@@ -240,7 +278,9 @@ class LaptopSttClient {
             } else if (event is LiveSttFinal) {
               finalText = event.text;
             } else if (event is LiveSttError) {
-              throw const ProductFailure(FailureKind.unavailable);
+              throw FormatException(
+                event.message.trim().isEmpty ? 'Local STT failed (${event.code}).' : event.message.trim(),
+              );
             }
           }
           split = buffer.indexOf('\n\n');
@@ -249,6 +289,16 @@ class LaptopSttClient {
       if (finalText == null) throw const ProductFailure(FailureKind.unavailable);
       return finalText;
     } on DioException catch (error) {
+      if (CancelToken.isCancel(error)) rethrow;
+      final code = error.response?.statusCode;
+      if (code == 401 || code == 403) {
+        throw const FormatException(
+          'Pairing token missing or wrong. Open Me → Local STT (Laptop) and enter the Wi-Fi pairing token.',
+        );
+      }
+      if (error.type == DioExceptionType.connectionError || error.type == DioExceptionType.connectionTimeout) {
+        throw FormatException(_unreachableMessage(rawUrl, base));
+      }
       throw ApiClient.fromDioException(error);
     }
   }

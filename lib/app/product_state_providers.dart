@@ -47,7 +47,7 @@ class LaptopSttSettings {
   final String lanUrl;
   final String token;
 
-  bool get isLan => url.contains('192.168.') || url.contains('10.') || RegExp(r'://172\.(1[6-9]|2\d|3[0-1])\.').hasMatch(url);
+  bool get isLan => LaptopSttClient.isPrivateLanUrl(url);
 }
 
 /// Manages opt-in laptop local STT settings persisted in `shared_preferences`.
