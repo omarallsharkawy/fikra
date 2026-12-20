@@ -2161,7 +2161,7 @@
   "rdApplied": "اتطبّق",
   "rdHint": "اسحب وقرّب بصباعين عشان تستكشف",
   "rdOk": "تمام",
-  "rdLinks": "{count} نوتات · {links} روابط",
+  "rdLinks": "{count, plural, =1{نوتة واحدة} other{{count} نوتات}} · {links, plural, =1{رابط واحد} other{{links} روابط}}",
   "@rdLinks": {
     "placeholders": {
       "count": {
@@ -2303,5 +2303,12 @@
   "apiSpamHint": "راجع مجلد الرسائل غير المرغوب فيها إذا لم يصلك الكود.",
   "apiChangeEmail": "تغيير الإيميل",
   "rdManage": "إدارة",
-  "rdMapLegend": "خط متصل: رابط مباشر · نقطة: وسم"
+  "rdMapLegend": "خط متصل: رابط مباشر · نقطة: وسم",
+  "rdNoLinksHeading": "لا توجد نوتات مرتبطة بعد",
+  "rdStat1Single": "نوتة",
+  "rdStat2Single": "رابط",
+  "rdEdit": "تعديل",
+  "rdAboutFikrah": "عن فِكرة",
+  "rdVersionLabel": "الإصدار 1.2 · Warm Editorial",
+  "rdDefaultSpace": "افتراضي"
 }

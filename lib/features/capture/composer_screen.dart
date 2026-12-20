@@ -857,15 +857,19 @@ class _DraftFieldState extends State<_DraftField> {
       onChanged: widget.onChanged,
       style: RdTokens.style(
         context,
-        size: widget.title ? 22 : 17,
+        size: widget.title ? 26 : 16.5,
+        height: widget.title ? 1.3 : 1.65,
         weight: widget.title ? FontWeight.w600 : FontWeight.w400,
+        serif: widget.title,
       ),
       decoration: InputDecoration(
         hintText: widget.hint,
         hintStyle: RdTokens.style(
           context,
-          size: widget.title ? 22 : 17,
+          size: widget.title ? 26 : 16.5,
+          height: widget.title ? 1.3 : 1.65,
           weight: widget.title ? FontWeight.w600 : FontWeight.w400,
+          serif: widget.title,
           color: context.rd.muted,
         ),
         filled: false,

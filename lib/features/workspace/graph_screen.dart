@@ -234,23 +234,35 @@ class _ProductGraphScreenState extends ConsumerState<ProductGraphScreen> {
           ],
           if (allEdges.isEmpty && allNodes.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(2, 10, 2, 4),
+              padding: const EdgeInsets.only(top: 6, bottom: 8),
               child: RdCard(
                 margin: 0,
-                padding: 12,
+                padding: 16,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 10,
                   children: [
                     Row(
-                      spacing: 8,
+                      spacing: 10,
                       children: [
-                        Icon(Icons.hub_outlined, size: 18, color: context.rd.lime),
+                        Container(
+                          width: 36,
+                          height: 36,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: context.rd.lime.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(Icons.hub_outlined, size: 19, color: context.rd.dark ? context.rd.limeBright : context.rd.lime),
+                        ),
                         Expanded(
-                          child: RdText(
-                            l.rdFl,
-                            size: 13,
-                            color: context.rd.muted,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 2,
+                            children: [
+                              RdText(l.rdNoLinksHeading, size: 16.5, height: 1.3, weight: FontWeight.w600, serif: true),
+                              RdText(l.rdFl, size: 13, color: context.rd.muted, height: 1.4),
+                            ],
                           ),
                         ),
                       ],
@@ -258,7 +270,6 @@ class _ProductGraphScreenState extends ConsumerState<ProductGraphScreen> {
                     RdButton(
                       l.rdWriteRelatedNote,
                       key: const ValueKey('graph-write-related'),
-                      primary: false,
                       onPressed: () => context.go('/add'),
                     ),
                   ],

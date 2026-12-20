@@ -149,11 +149,13 @@ class _ProductConversationScreenState extends State<ProductConversationScreen> {
                   child: Center(child: RdIcon('spark', color: context.rd.purple)),
                 ),
                 Padding(
-                  padding: const EdgeInsets.only(top: 10),
+                  padding: const EdgeInsets.only(top: 12),
                   child: RdText(
                     l.rdHello(w.notes.length),
-                    size: 19,
-                    weight: FontWeight.w700,
+                    size: 22,
+                    height: 1.32,
+                    weight: FontWeight.w600,
+                    serif: true,
                     color: context.rd.text,
                     align: TextAlign.center,
                   ),
@@ -623,16 +625,18 @@ class ProductConversationHistoryScreen extends StatelessWidget {
                     itemBuilder: (context, index) {
                       final conversation = conversations[index];
                       final active = c.current?.conversation.id == conversation.id;
+                      final accent = context.rd.dark ? context.rd.limeBright : context.rd.lime;
                       final iconColor = locked
                           ? context.rd.muted
                           : active
-                          ? context.rd.purple
+                          ? accent
                           : context.rd.muted;
                       return Semantics(
                         selected: active,
                         child: RdCard(
                           key: ValueKey('open-conversation-${conversation.id}'),
-                          ai: active,
+                          borderColor: active ? accent.withValues(alpha: 0.7) : null,
+                          borderWidth: active ? 1.5 : 1,
                           onTap: locked
                               ? null
                               : () async {
@@ -647,15 +651,33 @@ class ProductConversationHistoryScreen extends StatelessWidget {
                           child: Row(
                             spacing: 12,
                             children: [
-                              RdIcon('ask', color: iconColor),
+                              Container(
+                                width: 34,
+                                height: 34,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: active ? accent.withValues(alpha: 0.14) : context.rd.surface2,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: RdIcon('ask', size: 18, color: iconColor),
+                              ),
                               Expanded(
                                 child: RdText(
                                   conversation.title ?? context.l10n.rdNewc,
-                                  weight: active ? FontWeight.w600 : FontWeight.w400,
+                                  size: 16,
+                                  height: 1.35,
+                                  weight: active ? FontWeight.w600 : FontWeight.w500,
+                                  serif: true,
                                   color: locked ? context.rd.muted : null,
                                 ),
                               ),
-                              RdIcon('chev', color: iconColor, flip: true),
+                              if (active)
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(shape: BoxShape.circle, color: accent),
+                                ),
+                              RdIcon('chev', size: 16, color: iconColor, flip: true),
                             ],
                           ),
                         ),

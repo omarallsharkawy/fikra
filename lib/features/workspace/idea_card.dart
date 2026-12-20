@@ -26,39 +26,67 @@ class ProductIdeaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final metaParts = <String>[
-      if (createdAt != null)
-        DateUtils.isSameDay(createdAt!.toLocal(), DateTime.now())
+    final c = context.rd;
+    final dateLabel = createdAt == null
+        ? null
+        : DateUtils.isSameDay(createdAt!.toLocal(), DateTime.now())
             ? Fmt.time(l, createdAt!.toLocal())
-            : Fmt.date(l, createdAt!.toLocal()),
-      if (favorite) l.rdPinnedTab,
-      for (final t in tags.take(2)) t.label,
-    ];
+            : Fmt.date(l, createdAt!.toLocal());
     return RdCard(
       onTap: onOpen,
-      padding: 11,
-      margin: 7,
+      padding: 14,
+      margin: 9,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             spacing: 6,
             children: [
-              if (favorite) Icon(Icons.push_pin_rounded, size: 15, color: context.rd.lime),
-              Expanded(child: RdText(title, size: 15, weight: FontWeight.w600, lines: 1)),
-              if (processing) ProcessingDot(label: l.rdProc),
+              if (favorite) Icon(Icons.push_pin_rounded, size: 15, color: c.dark ? c.limeBright : c.lime),
+              Expanded(
+                child: RdText(
+                  title,
+                  size: 17.5,
+                  height: 1.32,
+                  weight: FontWeight.w600,
+                  serif: true,
+                  lines: 1,
+                ),
+              ),
+              if (processing)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 5,
+                  children: [
+                    ProcessingDot(label: l.rdProc),
+                    RdText(l.rdProc, size: 11, weight: FontWeight.w600, color: c.purple),
+                  ],
+                ),
             ],
           ),
           Padding(
-            padding: const EdgeInsets.only(top: 2, bottom: 5),
-            child: RdText(content, size: 13.5, color: context.rd.muted, lines: 2, height: 1.42),
+            padding: const EdgeInsets.only(top: 5, bottom: 9),
+            child: RdText(content, size: 13.8, color: c.muted, lines: 2, height: 1.48),
           ),
-          if (metaParts.isNotEmpty)
-            RdText(
-              metaParts.join(' · '),
-              size: 11.5,
-              color: context.rd.muted,
-              lines: 1,
+          if (dateLabel != null || tags.isNotEmpty)
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (dateLabel != null)
+                  RdText(dateLabel, size: 11.5, color: c.muted, lines: 1),
+                for (final t in tags.take(2))
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: c.surface2,
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: c.line),
+                    ),
+                    child: RdText(t.label, size: 11, color: c.muted, height: 1.25, lines: 1),
+                  ),
+              ],
             ),
         ],
       ),

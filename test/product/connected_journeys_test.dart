@@ -183,7 +183,9 @@ void main() {
         expect(runtime.chat.current!.messages.last.content, 'Final answer');
         expect(runtime.chat.current!.messages.last.sources.single.noteId, 'note-a');
         await tapConnected(tester, find.byKey(const ValueKey('nav-3')));
-        // Scroll the Me list above the floating navigation at large text sizes.
+        // Scroll the Me list to the grouped Account card at 2.0x text scale.
+        await tester.drag(find.byType(ListView).last, const Offset(0, -520));
+        await tester.pumpAndSettle();
         await tester.drag(find.byType(ListView).last, const Offset(0, -520));
         await tester.pumpAndSettle();
         await tapConnected(tester, find.text(l.rdOut));

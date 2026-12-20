@@ -150,6 +150,7 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
             ),
           if (ref.read(noteSharingProvider).available)
             _MenuItem(icon: 'share', label: l.rdShare, value: _NoteAction.share, enabled: !_sharing),
+          const Divider(height: 16),
           _MenuItem(
             icon: 'del',
             label: l.rdDel,
@@ -208,20 +209,37 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
           else
             SmartText.rich(
               TextSpan(
-                style: RdTokens.style(context),
+                style: RdTokens.style(context, height: 1.75),
                 children: [
                   for (final change in _changes)
-                    TextSpan(
-                      text: change.text,
-                      style: TextStyle(
-                        backgroundColor: change.kind == DiffKind.added
-                            ? context.rd.added
-                            : change.kind == DiffKind.removed
-                            ? context.rd.removed
-                            : null,
-                        decoration: change.kind == DiffKind.removed ? TextDecoration.lineThrough : null,
+                    if (change.kind == DiffKind.same)
+                      TextSpan(text: change.text)
+                    else
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.baseline,
+                        baseline: TextBaseline.alphabetic,
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 2.5, vertical: 1),
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: change.kind == DiffKind.added ? context.rd.added : context.rd.removed,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            change.text.trim().isEmpty ? change.text : change.text.trim(),
+                            style: RdTokens.style(
+                              context,
+                              size: 14.5,
+                              height: 1.35,
+                              weight: change.kind == DiffKind.added ? FontWeight.w600 : FontWeight.w400,
+                              color: change.kind == DiffKind.added ? context.rd.addedText : context.rd.removedText,
+                            ).copyWith(
+                              decoration: change.kind == DiffKind.removed ? TextDecoration.lineThrough : null,
+                              decorationColor: context.rd.removedText,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
                 ],
               ),
               key: const ValueKey('refinement-proposal'),
@@ -256,8 +274,8 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
               style: TextButton.styleFrom(
-                foregroundColor: context.rd.blue,
-                textStyle: RdTokens.style(context),
+                foregroundColor: context.rd.purple,
+                textStyle: RdTokens.style(context, size: 13.5, weight: FontWeight.w600),
                 minimumSize: const Size(44, 44),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
@@ -352,7 +370,7 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
           if (note == null && !loading && failure == null)
             RdText(l.productThisNoteIsUnavailableInTheSelectedProject, color: context.rd.muted),
           if (note != null) ...[
-            RdText(title, size: 24, height: 1.4, weight: FontWeight.w600),
+            RdText(title, size: 27, height: 1.28, weight: FontWeight.w600, serif: true),
             Padding(
               padding: const EdgeInsets.only(top: 4, bottom: 14),
               child: Wrap(

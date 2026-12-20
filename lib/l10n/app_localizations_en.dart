@@ -3015,7 +3015,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String rdLinks(int count, int links) {
-    return '$count notes · $links links';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count notes',
+      one: '1 note',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      links,
+      locale: localeName,
+      other: '$links links',
+      one: '1 link',
+    );
+    return '$_temp0 · $_temp1';
   }
 
   @override
@@ -3397,4 +3409,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rdMapLegend => 'Solid: direct link · Dot: tag';
+
+  @override
+  String get rdNoLinksHeading => 'No linked notes yet';
+
+  @override
+  String get rdStat1Single => 'Note';
+
+  @override
+  String get rdStat2Single => 'Link';
+
+  @override
+  String get rdEdit => 'Edit';
+
+  @override
+  String get rdAboutFikrah => 'About FIKRAH';
+
+  @override
+  String get rdVersionLabel => 'Version 1.2 · Warm Editorial';
+
+  @override
+  String get rdDefaultSpace => 'Default';
 }

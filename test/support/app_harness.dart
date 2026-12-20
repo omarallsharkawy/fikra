@@ -284,6 +284,12 @@ Future<void> loadAppFonts() async {
     arabic.addFont(Future.value(ByteData.sublistView(File('assets/fonts/NotoSansArabic-$w.ttf').readAsBytesSync())));
   }
   await arabic.load();
+  final newsreader = FontLoader('Newsreader');
+  for (final name in ['400', '400-Italic', '500', '600', '700']) {
+    final f = File('assets/fonts/newsreader/Newsreader-$name.ttf');
+    if (f.existsSync()) newsreader.addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));
+  }
+  await newsreader.load();
   final flutterRoot = Platform.environment['FLUTTER_ROOT'] ?? '${Platform.environment['HOME']}/development/flutter';
   final icons = File('$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
   final fonts = '$flutterRoot/bin/cache/artifacts/material_fonts';

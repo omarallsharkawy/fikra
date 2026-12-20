@@ -25,6 +25,8 @@ class RdText extends StatelessWidget {
     this.direction,
     this.selectable = false,
     this.decoration,
+    this.serif = false,
+    this.letterSpacing,
   });
   final String text;
   final double size, height;
@@ -33,8 +35,9 @@ class RdText extends StatelessWidget {
   final int? lines;
   final TextAlign? align;
   final TextDirection? direction;
-  final bool selectable;
+  final bool selectable, serif;
   final TextDecoration? decoration;
+  final double? letterSpacing;
   @override
   Widget build(BuildContext context) {
     final style = RdTokens.style(
@@ -43,6 +46,8 @@ class RdText extends StatelessWidget {
       weight: weight,
       color: color,
       height: height,
+      serif: serif,
+      letterSpacing: letterSpacing,
     ).copyWith(decoration: decoration);
     return SmartText(
       text,
@@ -285,9 +290,9 @@ class RdButton extends StatelessWidget {
           disabledBackgroundColor: c.surface2,
           disabledForegroundColor: c.muted,
           minimumSize: const Size(44, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(99),
             side: !primary && !danger && enabled ? BorderSide(color: c.googleBorder) : BorderSide.none,
           ),
         ),
@@ -373,11 +378,21 @@ class RdChip extends StatelessWidget {
 }
 
 class RdCard extends StatelessWidget {
-  const RdCard({super.key, required this.child, this.onTap, this.ai = false, this.padding = 14, this.margin = 10});
+  const RdCard({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.ai = false,
+    this.padding = 14,
+    this.margin = 10,
+    this.borderColor,
+    this.borderWidth = 1,
+  });
   final Widget child;
   final VoidCallback? onTap;
   final bool ai;
-  final double padding, margin;
+  final double padding, margin, borderWidth;
+  final Color? borderColor;
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(bottom: margin),
@@ -385,7 +400,7 @@ class RdCard extends StatelessWidget {
       color: ai ? context.rd.purpleSoft : context.rd.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: ai ? context.rd.purple : context.rd.line),
+        side: BorderSide(color: borderColor ?? (ai ? context.rd.purple : context.rd.line), width: borderWidth),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -424,19 +439,19 @@ class RdPage extends StatelessWidget {
             child:
                 header ??
                 Container(
-                  constraints: const BoxConstraints(minHeight: 60),
-                  padding: const EdgeInsets.only(top: 14, bottom: 10),
+                  constraints: const BoxConstraints(minHeight: 58),
+                  padding: const EdgeInsets.only(top: 12, bottom: 10),
                   child: Row(
                     children: [
                       if (back != null)
                         RdIconButton('back', label: context.l10n.rdBack, onPressed: back, flip: true)
                       else
-                        const RdLogo(),
-                      const SizedBox(width: 8),
+                        const RdLogo(size: 32),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Semantics(
                           header: true,
-                          child: RdText(title, size: 22, weight: FontWeight.w600, lines: 1),
+                          child: RdText(title, size: 25, weight: FontWeight.w600, height: 1.25, serif: true, lines: 1),
                         ),
                       ),
                       ?trailing,
@@ -449,7 +464,7 @@ class RdPage extends StatelessWidget {
                 body ??
                 ListView(
                   controller: controller,
-                  padding: EdgeInsetsDirectional.fromSTEB(16, 0, 16, 16 + NavigationInset.of(context)),
+                  padding: EdgeInsetsDirectional.fromSTEB(16, 4, 16, 28 + NavigationInset.of(context)),
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   children: children,
                 ),
@@ -470,9 +485,36 @@ Future<T?> rdSheet<T>(BuildContext context, {required Widget child}) => showModa
   sheetAnimationStyle: AnimationStyle(
     duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : RdTokens.sheetMotion,
   ),
-  builder: (context) => Padding(
-    padding: EdgeInsetsDirectional.fromSTEB(16, 18, 16, 20 + MediaQuery.viewInsetsOf(context).bottom),
-    child: SingleChildScrollView(child: child),
+  builder: (context) => Material(
+    color: context.rd.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      side: BorderSide(color: context.rd.line),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(18, 10, 18, 22 + MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: context.rd.line,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+            child,
+          ],
+        ),
+      ),
+    ),
   ),
 );
 

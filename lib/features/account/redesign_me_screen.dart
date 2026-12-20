@@ -120,11 +120,13 @@ class _MeState extends ConsumerState<ProductMeScreen> {
       final r = widget.runtime, w = r.workspace, p = r.profile, l = context.l10n;
       final theme = ref.watch(appThemeProvider).value ?? AppTheme.system;
       final language = ref.watch(appLanguageProvider).value ?? AppLanguage.en;
-      final notes = w.notes.where((n) => !r.undo.hiddenIds.contains(n.id));
-      final edges = w.graph.edges.where(
-        (e) => !r.undo.hiddenIds.contains(e.source) && !r.undo.hiddenIds.contains(e.target),
-      );
+      final notesList = w.notes.where((n) => !r.undo.hiddenIds.contains(n.id)).toList();
+      final edgesList = w.graph.edges
+          .where((e) => !r.undo.hiddenIds.contains(e.source) && !r.undo.hiddenIds.contains(e.target))
+          .toList();
       final sharing = ref.watch(noteSharingProvider);
+      final notesLabel = notesList.length == 1 ? l.rdStat1Single : l.rdStat1;
+      final edgesLabel = edgesList.length == 1 ? l.rdStat2Single : l.rdStat2;
       return RdPage(
         title: l.rdMe,
         header: const _MeHeader(),
@@ -136,19 +138,18 @@ class _MeState extends ConsumerState<ProductMeScreen> {
               onRetry: () =>
                   p.bind(r.session.account?.id, r.session.account?.email ?? '', serverName: r.session.account?.name),
             ),
-          _MeProfileRow(profile: p, email: r.session.account?.email ?? ''),
-          if (w.projects.any((proj) => !proj.isGeneral))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: RdText(l.uxProjectContext(rdIsolate(w.selected?.name ?? '')), size: 13, color: context.rd.muted),
-            ),
           if (w.failure != null) ProductFailureView(w.failure!, onRetry: w.retryWorkspace),
           if (w.graphFailure != null) ProductFailureView(w.graphFailure!, onRetry: w.loadGraph),
-          _MeStatsGrid(
-            notesValue: w.failure == null ? Fmt.number(l, notes.length) : '—',
+          _MeAccountCard(
+            profile: p,
+            email: r.session.account?.email ?? '',
+            notesCountText: w.failure == null ? '${Fmt.number(l, notesList.length)} $notesLabel' : '— $notesLabel',
+            edgesCountText: w.graphFailure == null ? '${Fmt.number(l, edgesList.length)} $edgesLabel' : '— $edgesLabel',
             notesLoading: w.loading,
-            edgesValue: w.graphFailure == null ? Fmt.number(l, edges.length) : '—',
             edgesLoading: w.graphLoading,
+            projectContext: w.projects.any((proj) => !proj.isGeneral)
+                ? l.uxProjectContext(rdIsolate(w.selected?.name ?? ''))
+                : null,
           ),
           _MePreferencesCard(
             language: language,
@@ -157,23 +158,51 @@ class _MeState extends ConsumerState<ProductMeScreen> {
             exporting: _exporting,
             canExport: sharing.available && w.selected != null,
             showExport: sharing.available,
+            projectCount: w.projects.length,
             onLanguageChanged: (v) => _preference(() => ref.read(settingsRepoProvider).setLanguage(v)),
             onThemeChanged: (v) => _preference(() => ref.read(settingsRepoProvider).setTheme(v)),
             onExport: _export,
           ),
-          RdButton(
-            l.rdOut,
-            danger: true,
-            onPressed: () async {
-              final account = r.session.account?.id;
-              if (await rdConfirm(context, title: l.rdOutq, message: l.rdOutb, confirm: l.rdOut, danger: true)) {
-                if (context.mounted && account == r.session.account?.id) {
-                  await w.flushDraft();
-                  await r.undo.flushNow();
-                  await r.session.signOut();
-                }
-              }
-            },
+          RdCard(
+            margin: 12,
+            padding: 12,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: [
+                RdText(l.rdAccountSection, size: 10.5, weight: FontWeight.w700, color: context.rd.muted),
+                Row(
+                  spacing: 12,
+                  children: [
+                    const RdLogo(size: 28),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          RdText(l.rdAboutFikrah, size: 14, weight: FontWeight.w600),
+                          RdText(l.rdVersionLabel, size: 11.5, color: context.rd.muted),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const Divider(height: 6),
+                RdButton(
+                  l.rdOut,
+                  danger: true,
+                  onPressed: () async {
+                    final account = r.session.account?.id;
+                    if (await rdConfirm(context, title: l.rdOutq, message: l.rdOutb, confirm: l.rdOut, danger: true)) {
+                      if (context.mounted && account == r.session.account?.id) {
+                        await w.flushDraft();
+                        await r.undo.flushNow();
+                        await r.session.signOut();
+                      }
+                    }
+                  },
+                ),
+              ],
+            ),
           ),
         ],
       );
@@ -188,19 +217,19 @@ class _MeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 60),
+      constraints: const BoxConstraints(minHeight: 58),
       child: Stack(
         children: [
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(0, 14, 44, 10),
+            padding: const EdgeInsetsDirectional.fromSTEB(0, 12, 44, 10),
             child: Row(
-              spacing: 8,
+              spacing: 10,
               children: [
-                const RdLogo(),
+                const RdLogo(size: 32),
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child: RdText(l.rdMe, size: 22, weight: FontWeight.w600, lines: 1),
+                    child: RdText(l.rdMe, size: 25, height: 1.25, weight: FontWeight.w600, serif: true, lines: 1),
                   ),
                 ),
               ],
@@ -221,116 +250,115 @@ class _MeHeader extends StatelessWidget {
   }
 }
 
-class _MeProfileRow extends StatelessWidget {
-  const _MeProfileRow({required this.profile, required this.email});
+class _MeAccountCard extends StatelessWidget {
+  const _MeAccountCard({
+    required this.profile,
+    required this.email,
+    required this.notesCountText,
+    required this.edgesCountText,
+    required this.notesLoading,
+    required this.edgesLoading,
+    this.projectContext,
+  });
   final ProfileController profile;
-  final String email;
+  final String email, notesCountText, edgesCountText;
+  final bool notesLoading, edgesLoading;
+  final String? projectContext;
 
   @override
   Widget build(BuildContext context) {
-    final l = context.l10n;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Row(
-        spacing: 14,
+    final l = context.l10n, c = context.rd;
+    return RdCard(
+      margin: 12,
+      padding: 14,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
         children: [
-          Container(
-            width: 68,
-            height: 68,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: context.rd.purple,
-              border: Border.all(color: context.rd.lime, width: 3),
-            ),
-            child: RdText(
-              profile.initial,
-              size: 28,
-              color: context.rd.dark ? context.rd.bg : Colors.white,
-              weight: FontWeight.w600,
-            ),
-          ),
-          Expanded(
-            child: Semantics(
-              button: true,
-              label: l.rdEditName,
-              child: InkWell(
-                onTap: profile.loading || profile.busy ? null : () => editProfileName(context, profile),
-                borderRadius: BorderRadius.circular(10),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  child: Row(
-                    spacing: 8,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            if (profile.loading)
-                              const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                            else
-                              RdText(profile.name ?? l.rdAddName, size: 19, weight: FontWeight.w700),
-                            RdText(email, size: 13, color: context.rd.muted, direction: TextDirection.ltr),
-                          ],
-                        ),
-                      ),
-                      if (!profile.loading)
-                        ExcludeSemantics(
-                          child: RdIcon(
-                            'chev',
-                            key: const ValueKey('me-edit-name-cue'),
-                            size: 18,
-                            color: context.rd.muted,
+          Row(
+            spacing: 12,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: c.lime,
+                ),
+                child: RdText(
+                  profile.initial,
+                  size: 20,
+                  color: c.onLime,
+                  weight: FontWeight.w700,
+                ),
+              ),
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  label: l.rdEditName,
+                  child: InkWell(
+                    onTap: profile.loading || profile.busy ? null : () => editProfileName(context, profile),
+                    borderRadius: BorderRadius.circular(10),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      child: Row(
+                        spacing: 8,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (profile.loading)
+                                  const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                                else
+                                  RdText(profile.name ?? l.rdAddName, size: 17, height: 1.3, weight: FontWeight.w700),
+                                RdText(email, size: 12.5, color: c.muted, direction: TextDirection.ltr, lines: 1),
+                              ],
+                            ),
                           ),
-                        ),
-                    ],
+                          if (!profile.loading)
+                            Container(
+                              key: const ValueKey('me-edit-name-cue'),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: c.surface2,
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(color: c.line),
+                              ),
+                              child: RdText(l.rdEdit, size: 12, weight: FontWeight.w600, height: 1.2),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
+          ),
+          const Divider(height: 2),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (notesLoading)
+                const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2))
+              else
+                RdText(notesCountText, size: 12.5, weight: FontWeight.w600, color: c.muted),
+              RdText('·', size: 12.5, color: c.muted),
+              if (edgesLoading)
+                const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2))
+              else
+                RdText(edgesCountText, size: 12.5, weight: FontWeight.w600, color: c.muted),
+              if (projectContext != null) ...[
+                RdText('·', size: 12.5, color: c.muted),
+                RdText(projectContext!, size: 12, color: c.muted),
+              ],
+            ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _MeStatsGrid extends StatelessWidget {
-  const _MeStatsGrid({
-    required this.notesValue,
-    required this.notesLoading,
-    required this.edgesValue,
-    required this.edgesLoading,
-  });
-  final String notesValue, edgesValue;
-  final bool notesLoading, edgesLoading;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final items = [
-      (label: l.rdStat1, value: notesValue, loading: notesLoading),
-      (label: l.rdStat2, value: edgesValue, loading: edgesLoading),
-    ];
-    final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final tileHeight = (66 * textScale + 36).clamp(96.0, 260.0);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: items.length,
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 8,
-          mainAxisSpacing: 8,
-          mainAxisExtent: tileHeight,
-        ),
-        itemBuilder: (context, index) {
-          final item = items[index];
-          return _Stat(item.label, value: item.value, loading: item.loading);
-        },
       ),
     );
   }
@@ -344,6 +372,7 @@ class _MePreferencesCard extends StatelessWidget {
     required this.exporting,
     required this.canExport,
     required this.showExport,
+    required this.projectCount,
     required this.onLanguageChanged,
     required this.onThemeChanged,
     required this.onExport,
@@ -351,6 +380,7 @@ class _MePreferencesCard extends StatelessWidget {
   final AppLanguage language;
   final AppTheme theme;
   final bool busy, exporting, canExport, showExport;
+  final int projectCount;
   final ValueChanged<AppLanguage> onLanguageChanged;
   final ValueChanged<AppTheme> onThemeChanged;
   final VoidCallback onExport;
@@ -358,94 +388,92 @@ class _MePreferencesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    return RdCard(
-      margin: 10,
-      padding: 10,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          RdText(l.rdPreferencesSection, size: 10.5, weight: FontWeight.w700, color: context.rd.muted),
-          RdText(l.rdLang, weight: FontWeight.w600),
-          RdSegments<AppLanguage>(
-            values: {
-              AppLanguage.system: l.languageSystem,
-              AppLanguage.ar: l.languageArabic,
-              AppLanguage.en: l.languageEnglish,
-            },
-            selected: language,
-            onChanged: busy ? null : onLanguageChanged,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RdCard(
+          margin: 12,
+          padding: 12,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 6,
+            children: [
+              RdText(l.rdPreferencesSection, size: 10.5, weight: FontWeight.w700, color: context.rd.muted),
+              RdText(l.rdLang, size: 13.5, weight: FontWeight.w600),
+              RdSegments<AppLanguage>(
+                values: {
+                  AppLanguage.system: l.languageSystem,
+                  AppLanguage.ar: l.languageArabic,
+                  AppLanguage.en: l.languageEnglish,
+                },
+                selected: language,
+                onChanged: busy ? null : onLanguageChanged,
+              ),
+              const Divider(height: 10),
+              RdText(l.rdTheme, size: 13.5, weight: FontWeight.w600),
+              RdSegments<AppTheme>(
+                values: {AppTheme.light: l.rdLight, AppTheme.dark: l.rdDark, AppTheme.system: l.rdSys},
+                selected: theme,
+                onChanged: busy ? null : onThemeChanged,
+              ),
+            ],
           ),
-          const Divider(height: 10),
-          RdText(l.rdTheme, weight: FontWeight.w600),
-          RdSegments<AppTheme>(
-            values: {AppTheme.light: l.rdLight, AppTheme.dark: l.rdDark, AppTheme.system: l.rdSys},
-            selected: theme,
-            onChanged: busy ? null : onThemeChanged,
-          ),
-          const Divider(height: 10),
-          RdText(l.rdWorkspaceVoiceSection, size: 10.5, weight: FontWeight.w700, color: context.rd.muted),
-          TextButton(
-            key: const ValueKey('me-manage-projects'),
-            onPressed: () => context.push('/settings/projects'),
-            style: TextButton.styleFrom(
-              foregroundColor: context.rd.text,
-              alignment: AlignmentDirectional.centerStart,
-              minimumSize: const Size(44, 44),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-            ),
-            child: Row(
-              spacing: 12,
-              children: [
-                const RdIcon('file', size: 20),
-                Expanded(child: RdText(l.projectsTitle)),
-                RdText(l.rdManage, size: 12, color: context.rd.muted),
-                RdIcon('chev', size: 16, color: context.rd.muted),
+        ),
+        RdCard(
+          margin: 12,
+          padding: 12,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              RdText(l.rdWorkspaceVoiceSection, size: 10.5, weight: FontWeight.w700, color: context.rd.muted),
+              TextButton(
+                key: const ValueKey('me-manage-projects'),
+                onPressed: () => context.push('/settings/projects'),
+                style: TextButton.styleFrom(
+                  foregroundColor: context.rd.text,
+                  alignment: AlignmentDirectional.centerStart,
+                  minimumSize: const Size(44, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                ),
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    const RdIcon('file', size: 20),
+                    Expanded(child: RdText(l.projectsTitle)),
+                    RdChip('${Fmt.number(l, projectCount)} · ${l.rdManage}', small: true),
+                    RdIcon('chev', size: 16, color: context.rd.muted),
+                  ],
+                ),
+              ),
+              const Divider(height: 6),
+              const LaptopSttSettingsRow(),
+              if (showExport) ...[
+                const Divider(height: 6),
+                TextButton(
+                  onPressed: exporting || !canExport ? null : onExport,
+                  style: TextButton.styleFrom(
+                    foregroundColor: context.rd.text,
+                    alignment: AlignmentDirectional.centerStart,
+                    minimumSize: const Size(44, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                  ),
+                  child: Row(
+                    spacing: 12,
+                    children: [
+                      if (exporting)
+                        const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                      else
+                        const RdIcon('share', size: 20),
+                      Expanded(child: RdText(l.rdExp)),
+                      RdIcon('chev', size: 16, color: context.rd.muted),
+                    ],
+                  ),
+                ),
               ],
-            ),
+            ],
           ),
-          const LaptopSttSettingsRow(),
-          if (showExport)
-            TextButton(
-              onPressed: exporting || !canExport ? null : onExport,
-              style: TextButton.styleFrom(
-                foregroundColor: context.rd.text,
-                alignment: AlignmentDirectional.centerStart,
-                minimumSize: const Size(44, 44),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              child: Row(
-                spacing: 12,
-                children: [
-                  if (exporting)
-                    const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  else
-                    const RdIcon('share'),
-                  Expanded(child: RdText(l.rdExp)),
-                  RdIcon('chev', size: 16, color: context.rd.muted),
-                ],
-              ),
-            ),
-        ],
-      ),
+        ),
+      ],
     );
   }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat(this.label, {required this.value, required this.loading});
-  final String label, value;
-  final bool loading;
-  @override
-  Widget build(BuildContext context) => RdCard(
-    margin: 0,
-    child: Column(
-      children: [
-        if (loading)
-          const SizedBox.square(dimension: 28, child: CircularProgressIndicator(strokeWidth: 2))
-        else
-          RdText(value, size: 22, weight: FontWeight.w700),
-        RdText(label, size: 13, color: context.rd.muted),
-      ],
-    ),
-  );
 }

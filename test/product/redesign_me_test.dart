@@ -193,11 +193,10 @@ void main() {
         final meFinder = find.byType(ProductMeScreen);
         final rd = RdColors(mode == AppTheme.dark);
         final initialText = tester.widget<RdText>(
-          find.descendant(of: meFinder, matching: find.byWidgetPredicate((w) => w is RdText && w.text == r.profile.initial && w.size == 28)),
+          find.descendant(of: meFinder, matching: find.byWidgetPredicate((w) => w is RdText && w.text == r.profile.initial && w.size == 20)),
         );
-        final expectedColor = mode == AppTheme.dark ? rd.bg : Colors.white;
-        expect(initialText.color, expectedColor);
-        expect(_wcagContrast(initialText.color!, rd.purple), greaterThanOrEqualTo(4.5));
+        expect(initialText.color, rd.onLime);
+        expect(_wcagContrast(initialText.color!, rd.lime), greaterThanOrEqualTo(4.5));
 
         final l = tester.element(meFinder).l10n;
         final headerNode = tester.getSemantics(find.descendant(of: meFinder, matching: find.text(l.rdMe)));

@@ -193,7 +193,20 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        RdText(context.l10n.laptopSttTitle, size: 17, weight: FontWeight.w700),
+        Row(
+          children: [
+            Expanded(
+              child: RdText(
+                context.l10n.laptopSttTitle,
+                size: 21,
+                height: 1.25,
+                weight: FontWeight.w600,
+                serif: true,
+              ),
+            ),
+            RdIconButton('x', label: context.l10n.rdCancel, onPressed: () => Navigator.of(context).pop()),
+          ],
+        ),
         RdText(
           context.l10n.laptopSttSubtitle,
           size: 13,
@@ -243,16 +256,48 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
             onPressed: _testing ? null : _testConnection,
           ),
           if (_statusLine != null)
-            RdText(
-              _statusLine!,
-              size: 12,
-              color: _statusOk ? context.rd.green : context.rd.red,
-            ),
-          if (_readyBadges.isNotEmpty)
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [for (final badge in _readyBadges) RdChip(badge, small: true)],
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: context.rd.surface2,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: (_statusOk ? context.rd.green : context.rd.red).withValues(alpha: 0.45),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  Row(
+                    spacing: 8,
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _statusOk ? context.rd.green : context.rd.red,
+                        ),
+                      ),
+                      Expanded(
+                        child: RdText(
+                          _statusLine!,
+                          size: 12.5,
+                          weight: FontWeight.w600,
+                          color: _statusOk ? context.rd.green : context.rd.red,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_readyBadges.isNotEmpty)
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [for (final badge in _readyBadges) RdChip(badge, small: true)],
+                    ),
+                ],
+              ),
             ),
           if (!isLan)
             TextButton.icon(

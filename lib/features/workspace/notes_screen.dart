@@ -110,6 +110,42 @@ class _ProductNotesScreenState extends ConsumerState<ProductNotesScreen> {
           w.results == null;
       return RdPage(
         title: greeting,
+        trailing: w.selected == null
+            ? null
+            : Semantics(
+                button: true,
+                label: l.projectsTitle,
+                child: InkWell(
+                  key: const ValueKey('home-project-pill'),
+                  borderRadius: BorderRadius.circular(99),
+                  onTap: () => context.push('/settings/projects'),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 36, maxWidth: 126),
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: context.rd.surface,
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: context.rd.line),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 4,
+                      children: [
+                        Flexible(
+                          child: RdText(
+                            w.selected!.name,
+                            size: 12.5,
+                            weight: FontWeight.w600,
+                            height: 1.2,
+                            lines: 1,
+                          ),
+                        ),
+                        Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: context.rd.muted),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
         body: RefreshIndicator(
           onRefresh: () async {
             ref.read(notesPageLimitProvider.notifier).reset();

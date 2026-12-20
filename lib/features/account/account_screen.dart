@@ -433,23 +433,29 @@ class _AuthFormStep extends StatelessWidget {
               validator: (v) => RegExp(r'^\S+@\S+\.\S+$').hasMatch((v ?? '').trim()) ? null : l.rdEmerr,
             ),
           if (verifying || reset) ...[
-            RdText(s.email, size: 13, color: context.rd.muted, direction: TextDirection.ltr),
-            RedesignAuthField(
-              key: const ValueKey('account-token'),
-              value: token,
-              label: preview ? l.productFixtureActionToken : l.apiSixDigitCode,
-              onChanged: onTokenChanged,
-              enabled: !s.busy,
-              keyboardType: preview ? null : TextInputType.number,
-              content: InputContent.identifier,
-              autofillHints: const [AutofillHints.oneTimeCode],
-              inputFormatters: preview
-                  ? null
-                  : [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-              action: reset ? TextInputAction.next : TextInputAction.done,
-              validator: (v) =>
-                  (preview ? (v ?? '').isNotEmpty : RegExp(r'^[0-9]{6}$').hasMatch(v ?? '')) ? null : l.apiSixDigitCode,
-            ),
+            RdText(s.email, size: 13.5, weight: FontWeight.w500, color: context.rd.muted, direction: TextDirection.ltr),
+            if (preview)
+              RedesignAuthField(
+                key: const ValueKey('account-token'),
+                value: token,
+                label: l.productFixtureActionToken,
+                onChanged: onTokenChanged,
+                enabled: !s.busy,
+                content: InputContent.identifier,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                action: reset ? TextInputAction.next : TextInputAction.done,
+                validator: (v) => (v ?? '').isNotEmpty ? null : l.apiSixDigitCode,
+              )
+            else
+              _OtpSixBoxField(
+                key: const ValueKey('account-token'),
+                value: token,
+                enabled: !s.busy,
+                label: l.apiSixDigitCode,
+                action: reset ? TextInputAction.next : TextInputAction.done,
+                onChanged: onTokenChanged,
+                validator: (v) => RegExp(r'^[0-9]{6}$').hasMatch(v ?? '') ? null : l.apiSixDigitCode,
+              ),
           ],
           if ((!verifying && !recovery) || reset)
             RedesignAuthField(
@@ -696,4 +702,130 @@ class ProductSettingsScreen extends StatelessWidget {
       const _ProductPreferences(),
     ],
   );
+}
+
+/// Stitch v2 6-box LTR digit grid backed by a single TextFormField so pasting,
+/// autofill, backspace, accessibility, and widget tests work seamlessly.
+class _OtpSixBoxField extends StatefulWidget {
+  const _OtpSixBoxField({
+    super.key,
+    required this.value,
+    required this.enabled,
+    required this.label,
+    required this.action,
+    required this.onChanged,
+    this.validator,
+  });
+  final String value, label;
+  final bool enabled;
+  final TextInputAction action;
+  final ValueChanged<String> onChanged;
+  final FormFieldValidator<String>? validator;
+
+  @override
+  State<_OtpSixBoxField> createState() => _OtpSixBoxFieldState();
+}
+
+class _OtpSixBoxFieldState extends State<_OtpSixBoxField> {
+  late final _controller = TextEditingController(text: widget.value);
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void didUpdateWidget(_OtpSixBoxField old) {
+    super.didUpdateWidget(old);
+    if (widget.value != _controller.text) {
+      _controller.value = TextEditingValue(
+        text: widget.value,
+        selection: TextSelection.collapsed(offset: widget.value.length),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.rd;
+    final digits = _controller.text;
+    final activeIndex = digits.length.clamp(0, 5);
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: GestureDetector(
+        onTap: widget.enabled ? _focus.requestFocus : null,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Row(
+              spacing: 8,
+              children: [
+                for (var i = 0; i < 6; i++)
+                  Expanded(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 140),
+                      height: 54,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: c.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: _focus.hasFocus && i == activeIndex
+                              ? (c.dark ? c.limeBright : c.lime)
+                              : (i < digits.length ? c.googleBorder : c.line),
+                          width: _focus.hasFocus && i == activeIndex ? 2 : 1,
+                        ),
+                      ),
+                      child: RdText(
+                        i < digits.length ? digits[i] : '',
+                        size: 21,
+                        weight: FontWeight.w700,
+                        height: 1.2,
+                        color: c.text,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            Opacity(
+              opacity: 0.01,
+              child: SmartInput(
+                controller: _controller,
+                focusNode: _focus,
+                enabled: widget.enabled,
+                content: InputContent.identifier,
+                keyboardType: TextInputType.number,
+                textInputAction: widget.action,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+                validator: widget.validator,
+                onChanged: (v) {
+                  setState(() {});
+                  widget.onChanged(v);
+                },
+                decoration: InputDecoration(
+                  labelText: widget.label,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  errorStyle: const TextStyle(height: 0.01, fontSize: 0),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

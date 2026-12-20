@@ -31,22 +31,21 @@ class ProductProjectControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final w = runtime.workspace;
-    final custom = w.projects.any((p) => !p.isGeneral);
+    final w = runtime.workspace, c = context.rd, l = context.l10n;
+    final accent = c.dark ? c.limeBright : c.lime;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RdText(context.l10n.uxProjectsHelp, size: 13, color: context.rd.muted),
-        const SizedBox(height: 16),
+        RdText(l.uxProjectsHelp, size: 13.5, color: c.muted),
+        const SizedBox(height: 14),
         RdButton(
-          context.l10n.productNewProject,
+          l.productNewProject,
           key: const ValueKey('new-product-project'),
-          primary: false,
           icon: 'plus',
           onPressed: w.busy || w.loading || w.selected == null ? null : () => _name(context),
         ),
         const SizedBox(height: 16),
-        if (custom)
+        if (w.projects.isNotEmpty)
           ListView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -56,60 +55,102 @@ class ProductProjectControls extends StatelessWidget {
               final selected = project.id == w.selectedProjectId;
               return Semantics(
                 selected: selected,
-                child: RdCard(
-                  key: ValueKey('select-project-${project.id}'),
-                  onTap: w.busy || w.loading ? null : () => w.selectProject(project.id),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    child: Row(
-                      spacing: 12,
-                      children: [
-                        Icon(
-                          selected ? Icons.check_circle_outline : Icons.folder_outlined,
-                          size: 22,
-                          color: selected ? context.rd.blue : context.rd.muted,
-                        ),
-                        Expanded(
-                          child: RdText(
-                            project.name,
-                            weight: selected ? FontWeight.w600 : FontWeight.w400,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Material(
+                    key: ValueKey('select-project-${project.id}'),
+                    color: c.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      side: BorderSide(
+                        color: selected ? accent.withValues(alpha: 0.7) : c.line,
+                        width: selected ? 1.5 : 1,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: w.busy || w.loading ? null : () => w.selectProject(project.id),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 44),
+                          child: Row(
+                            spacing: 12,
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: selected ? accent.withValues(alpha: 0.14) : c.surface2,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(
+                                  selected ? Icons.check_circle_rounded : Icons.folder_outlined,
+                                  size: 19,
+                                  color: selected ? accent : c.muted,
+                                ),
+                              ),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    RdText(
+                                      project.name,
+                                      size: 16.5,
+                                      height: 1.3,
+                                      weight: FontWeight.w600,
+                                      serif: true,
+                                    ),
+                                    if (project.isGeneral)
+                                      RdText(l.rdDefaultSpace, size: 11.5, color: c.muted),
+                                  ],
+                                ),
+                              ),
+                              if (selected)
+                                PopupMenuButton<String>(
+                                  tooltip: l.projectOptionsA11y(project.name),
+                                  enabled: !w.busy && !w.loading,
+                                  color: c.surface,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    side: BorderSide(color: c.line),
+                                  ),
+                                  icon: const RdIcon('more'),
+                                  itemBuilder: (_) => [
+                                    PopupMenuItem(value: 'rename', child: SmartText(l.productRename)),
+                                    if (!project.isGeneral)
+                                      PopupMenuItem(
+                                        value: 'delete',
+                                        child: RdText(l.productDeleteProject2, color: c.red, weight: FontWeight.w600),
+                                      ),
+                                  ],
+                                  onSelected: (action) async {
+                                    if (w.selectedProjectId != project.id) return;
+                                    if (action == 'rename') {
+                                      await _name(context, rename: true);
+                                      return;
+                                    }
+                                    final selectedId = project.id;
+                                    final yes = await rdConfirm(
+                                      context,
+                                      title: l.productDeleteProject,
+                                      message: l.productThisPermanentlyDeletesItsNotesConversationsAndKnowledge,
+                                      confirm: l.productDelete,
+                                      danger: true,
+                                    );
+                                    if (yes && context.mounted && w.selectedProjectId == selectedId) {
+                                      await w.deleteProject();
+                                    }
+                                  },
+                                )
+                              else
+                                RdIcon('chev', size: 16, color: c.muted),
+                            ],
                           ),
                         ),
-                        if (selected)
-                          PopupMenuButton<String>(
-                            tooltip: context.l10n.projectOptionsA11y(project.name),
-                            enabled: !w.busy && !w.loading,
-                            color: context.rd.surface,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              side: BorderSide(color: context.rd.line),
-                            ),
-                            icon: const RdIcon('more'),
-                            itemBuilder: (_) => [
-                              PopupMenuItem(value: 'rename', child: SmartText(context.l10n.productRename)),
-                              if (!project.isGeneral)
-                                PopupMenuItem(value: 'delete', child: SmartText(context.l10n.productDeleteProject2)),
-                            ],
-                            onSelected: (action) async {
-                              if (w.selectedProjectId != project.id) return;
-                              if (action == 'rename') {
-                                await _name(context, rename: true);
-                                return;
-                              }
-                              final selectedId = project.id;
-                              final yes = await rdConfirm(
-                                context,
-                                title: context.l10n.productDeleteProject,
-                                message: context.l10n.productThisPermanentlyDeletesItsNotesConversationsAndKnowledge,
-                                confirm: context.l10n.productDelete,
-                                danger: true,
-                              );
-                              if (yes && context.mounted && w.selectedProjectId == selectedId) await w.deleteProject();
-                            },
-                          )
-                        else
-                          RdIcon('chev', color: context.rd.muted),
-                      ],
+                      ),
                     ),
                   ),
                 ),

@@ -3065,7 +3065,19 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String rdLinks(int count, int links) {
-    return '$count نوتات · $links روابط';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count نوتات',
+      one: 'نوتة واحدة',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      links,
+      locale: localeName,
+      other: '$links روابط',
+      one: 'رابط واحد',
+    );
+    return '$_temp0 · $_temp1';
   }
 
   @override
@@ -3452,4 +3464,25 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get rdMapLegend => 'خط متصل: رابط مباشر · نقطة: وسم';
+
+  @override
+  String get rdNoLinksHeading => 'لا توجد نوتات مرتبطة بعد';
+
+  @override
+  String get rdStat1Single => 'نوتة';
+
+  @override
+  String get rdStat2Single => 'رابط';
+
+  @override
+  String get rdEdit => 'تعديل';
+
+  @override
+  String get rdAboutFikrah => 'عن فِكرة';
+
+  @override
+  String get rdVersionLabel => 'الإصدار 1.2 · Warm Editorial';
+
+  @override
+  String get rdDefaultSpace => 'افتراضي';
 }

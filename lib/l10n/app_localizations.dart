@@ -5045,7 +5045,7 @@ abstract class AppLocalizations {
   /// No description provided for @rdLinks.
   ///
   /// In ar, this message translates to:
-  /// **'{count} نوتات · {links} روابط'**
+  /// **'{count, plural, =1{نوتة واحدة} other{{count} نوتات}} · {links, plural, =1{رابط واحد} other{{links} روابط}}'**
   String rdLinks(int count, int links);
 
   /// No description provided for @rdOpen.
@@ -5749,6 +5749,48 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'خط متصل: رابط مباشر · نقطة: وسم'**
   String get rdMapLegend;
+
+  /// No description provided for @rdNoLinksHeading.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد نوتات مرتبطة بعد'**
+  String get rdNoLinksHeading;
+
+  /// No description provided for @rdStat1Single.
+  ///
+  /// In ar, this message translates to:
+  /// **'نوتة'**
+  String get rdStat1Single;
+
+  /// No description provided for @rdStat2Single.
+  ///
+  /// In ar, this message translates to:
+  /// **'رابط'**
+  String get rdStat2Single;
+
+  /// No description provided for @rdEdit.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل'**
+  String get rdEdit;
+
+  /// No description provided for @rdAboutFikrah.
+  ///
+  /// In ar, this message translates to:
+  /// **'عن فِكرة'**
+  String get rdAboutFikrah;
+
+  /// No description provided for @rdVersionLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإصدار 1.2 · Warm Editorial'**
+  String get rdVersionLabel;
+
+  /// No description provided for @rdDefaultSpace.
+  ///
+  /// In ar, this message translates to:
+  /// **'افتراضي'**
+  String get rdDefaultSpace;
 }
 
 class _AppLocalizationsDelegate

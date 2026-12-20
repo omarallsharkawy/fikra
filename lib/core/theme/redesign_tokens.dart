@@ -25,8 +25,11 @@ class RdColors extends ThemeExtension<RdColors> {
   // Warm crimson error token (#9E2118 on redSoft/surface >= 5.7:1; #F2847C on dark >= 5.3:1).
   Color get red => Color(dark ? 0xfff2847c : 0xff9e2118);
   Color get redSoft => Color(dark ? 0x21f2847c : 0x149e2118);
-  Color get added => Color(dark ? 0x3385c169 : 0x244e7a1e);
-  Color get removed => Color(dark ? 0x33f2847c : 0x209e2118);
+  Color get added => Color(dark ? 0xff22381c : 0xffdfecd4);
+  Color get addedText => Color(dark ? 0xffb8e478 : 0xff264a10);
+  Color get removed => Color(dark ? 0xff4c2723 : 0xfff6d9d6);
+  Color get removedText => Color(dark ? 0xfff8a79f : 0xff8a1d15);
+  Color get dotGrid => Color(dark ? 0xff2e2a24 : 0xffdcd5c7);
   Color get orange => Color(dark ? 0xffd9944a : 0xff9a5612);
   Color get green => Color(dark ? 0xff85c169 : 0xff2f6e23);
   @override
@@ -44,8 +47,9 @@ abstract final class RdTokens {
   static const buttonHeight = 48.0, fieldHeight = 52.0, hitTarget = 44.0;
   static const sheetMotion = Duration(milliseconds: 200);
   static const undoWindow = Duration(seconds: 5);
-  // Use Inter for Latin and Noto Sans Arabic (+ IBM Plex fallback) for Arabic glyphs.
+  // Use Inter for Latin body, Newsreader for editorial serif titles, NotoSansArabic for Arabic.
   static const family = 'Inter';
+  static const serifFamily = 'Newsreader';
   static const fallbacks = ['NotoSansArabic', 'IBMPlexSansArabic', 'Noto Color Emoji'];
   static TextStyle style(
     BuildContext c, {
@@ -53,11 +57,13 @@ abstract final class RdTokens {
     FontWeight weight = FontWeight.w400,
     Color? color,
     double height = 1.6,
+    bool serif = false,
+    double? letterSpacing,
   }) => TextStyle(
-    fontFamily: family,
+    fontFamily: serif ? serifFamily : family,
     fontFamilyFallback: fallbacks,
     fontSize: size,
-    letterSpacing: 0,
+    letterSpacing: letterSpacing ?? (serif && size >= 20 ? -0.35 : 0),
     leadingDistribution: TextLeadingDistribution.even,
     fontWeight: weight,
     height: height,

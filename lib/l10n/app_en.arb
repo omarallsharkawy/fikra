@@ -2125,7 +2125,7 @@
   "rdApplied": "Applied",
   "rdHint": "Drag and pinch to explore",
   "rdOk": "Got it",
-  "rdLinks": "{count} notes · {links} links",
+  "rdLinks": "{count, plural, =1{1 note} other{{count} notes}} · {links, plural, =1{1 link} other{{links} links}}",
   "@rdLinks": {
     "placeholders": {
       "count": {
@@ -2267,5 +2267,12 @@
   "apiSpamHint": "Check Spam or Junk if it doesn't arrive.",
   "apiChangeEmail": "Change email",
   "rdManage": "Manage",
-  "rdMapLegend": "Solid: direct link · Dot: tag"
+  "rdMapLegend": "Solid: direct link · Dot: tag",
+  "rdNoLinksHeading": "No linked notes yet",
+  "rdStat1Single": "Note",
+  "rdStat2Single": "Link",
+  "rdEdit": "Edit",
+  "rdAboutFikrah": "About FIKRAH",
+  "rdVersionLabel": "Version 1.2 · Warm Editorial",
+  "rdDefaultSpace": "Default"
 }

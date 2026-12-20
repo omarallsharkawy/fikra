@@ -259,14 +259,14 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
           borderRadius: BorderRadius.circular(20),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: context.rd.surface.withValues(alpha: context.rd.dark ? 0.55 : 0.72),
+              color: context.rd.surface,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: context.rd.line.withValues(alpha: 0.7)),
+              border: Border.all(color: context.rd.line),
             ),
             child: Column(
               children: [
                 AspectRatio(
-                  aspectRatio: 0.84,
+                  aspectRatio: 0.96,
                   child: LayoutBuilder(
                   builder: (context, box) {
                     final size = Size(box.maxWidth, box.maxHeight);
@@ -276,6 +276,11 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
                     }
                     return Stack(
                       children: [
+                        Positioned.fill(
+                          child: RepaintBoundary(
+                            child: CustomPaint(painter: _DotGridPainter(context.rd.dotGrid)),
+                          ),
+                        ),
                         Positioned.fill(
                           child: MediaQuery(
                             data: MediaQuery.of(
@@ -456,7 +461,7 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 5,
                     children: [
-                      RdText(_title(selected), weight: FontWeight.w700),
+                      RdText(_title(selected), size: 17.5, height: 1.3, weight: FontWeight.w600, serif: true),
                       if ((widget.snippets[selected.id] ?? '').isNotEmpty)
                         RdText(
                           widget.snippets[selected.id]!,
@@ -649,4 +654,23 @@ class _EdgesPainter extends CustomPainter {
       old.color != color ||
       old.activeColor != activeColor ||
       old.selected != selected;
+}
+
+class _DotGridPainter extends CustomPainter {
+  const _DotGridPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    const step = 20.0;
+    for (double y = 12; y < size.height; y += step) {
+      for (double x = 12; x < size.width; x += step) {
+        canvas.drawCircle(Offset(x, y), 1.15, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotGridPainter old) => old.color != color;
 }
