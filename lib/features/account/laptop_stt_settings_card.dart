@@ -23,36 +23,48 @@ class LaptopSttSettingsRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(laptopSttSettingsProvider);
+    final c = context.rd;
+    final accent = c.dark ? c.limeBright : c.lime;
     return TextButton(
       key: const ValueKey('laptop-stt-settings-row'),
       onPressed: () => _openSheet(context),
       style: TextButton.styleFrom(
-        foregroundColor: context.rd.text,
+        foregroundColor: c.text,
         alignment: AlignmentDirectional.centerStart,
-        minimumSize: const Size(44, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        minimumSize: const Size(44, 52),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       ),
       child: Row(
         spacing: 12,
         children: [
-          Icon(Icons.graphic_eq, size: 22, color: settings.enabled ? context.rd.lime : context.rd.text),
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: settings.enabled ? accent.withValues(alpha: c.dark ? 0.14 : 0.10) : c.surface2,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: settings.enabled ? accent.withValues(alpha: 0.45) : c.line),
+            ),
+            child: Icon(Icons.graphic_eq_rounded, size: 18, color: settings.enabled ? accent : c.text),
+          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                RdText(context.l10n.laptopSttTitle),
+                RdText(context.l10n.laptopSttTitle, size: 14.5, weight: FontWeight.w600, height: 1.25),
                 RdText(
                   settings.isLan ? 'Wi-Fi LAN · Cohere live + 2B' : 'USB adb · Cohere live + 2B',
                   size: 11.5,
-                  color: context.rd.muted,
+                  color: c.muted,
                   lines: 1,
                 ),
               ],
             ),
           ),
           RdChip(settings.enabled ? 'On' : 'Off', small: true, selected: settings.enabled),
-          RdIcon('chev', size: 16, color: context.rd.muted),
+          RdIcon('chev', size: 16, color: c.muted),
         ],
       ),
     );
@@ -194,7 +206,7 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
+      spacing: 10,
       children: [
         Row(
           children: [
@@ -256,8 +268,8 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
             content: InputContent.identifier,
             obscureText: _hideToken,
             decoration: InputDecoration(
-              labelText: 'Pairing token (required for --lan)',
-              hintText: 'Leave empty for USB mode',
+              labelText: 'Pairing token',
+              hintText: isLan ? 'From start.sh --lan' : 'Optional for USB',
               isDense: true,
               suffixIcon: IconButton(
                 tooltip: _hideToken ? context.l10n.rdShow : context.l10n.rdHide,
@@ -268,15 +280,9 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
             onChanged: (value) => ref.read(laptopSttSettingsProvider.notifier).saveToken(value),
             onSubmitted: (value) => ref.read(laptopSttSettingsProvider.notifier).saveToken(value),
           ),
-          RdButton(
-            _testing ? 'Checking...' : 'Test Connection',
-            key: const ValueKey('laptop-stt-test-btn'),
-            primary: false,
-            onPressed: _testing ? null : _testConnection,
-          ),
           if (_statusLine != null)
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(11),
               decoration: BoxDecoration(
                 color: context.rd.surface2,
                 borderRadius: BorderRadius.circular(14),
@@ -318,6 +324,12 @@ class _LaptopSttSheetState extends ConsumerState<_LaptopSttSheet> {
                 ],
               ),
             ),
+          RdButton(
+            _testing ? 'Checking...' : 'Test Connection',
+            key: const ValueKey('laptop-stt-test-btn'),
+            primary: false,
+            onPressed: _testing ? null : _testConnection,
+          ),
           if (!isLan)
             TextButton.icon(
               key: const ValueKey('laptop-stt-copy-adb'),

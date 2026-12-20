@@ -8,7 +8,9 @@ import '../data/product/development/development_knowledge.dart';
 import '../data/product/repositories.dart';
 import '../data/product/local_ui_store.dart';
 import '../features/account/profile_controller.dart';
+import '../data/files/attachment_store.dart';
 import '../features/workspace/local_tags_controller.dart';
+import '../features/workspace/local_voice_controller.dart';
 import '../features/workspace/note_undo_controller.dart';
 import '../features/account/session_controller.dart';
 import '../features/workspace/workspace_controller.dart';
@@ -77,6 +79,7 @@ final productRuntimeProvider = Provider<ProductRuntime>((ref) {
     ref.watch(productCaptureDeviceProvider),
     documents: ref.watch(productDocumentsProvider),
     localUi: ref.watch(productLocalUiProvider),
+    attachments: store,
     onSignOutCleanup: () => store.sweepTempFiles(grace: Duration.zero),
   );
   if (ref.watch(appModeProvider) == AppMode.connected) {
@@ -109,6 +112,7 @@ class ProductRuntime {
     CaptureDevice device, {
     LocalDocuments? documents,
     LocalUiStore? localUi,
+    AttachmentStore? attachments,
     this.onSignOutCleanup,
   }) {
     session = SessionController(auth, vault);
@@ -121,20 +125,27 @@ class ProductRuntime {
       onUnauthorized: () => unawaited(session.expire()),
     );
     tags = LocalTagsController(uiStore);
+    voice = LocalVoiceController(uiStore, attachments: attachments);
     workspace = WorkspaceController(
       repository,
       attempts,
       localUi: uiStore,
       onUnauthorized: () => unawaited(session.expire()),
       onNoteSavedWithTags: tags.recordSavedAssignment,
-      onNoteDeleted: (noteId) => unawaited(tags.pruneNote(noteId)),
+      onNoteDeleted: (noteId) {
+        unawaited(tags.pruneNote(noteId));
+        unawaited(voice.pruneNote(noteId));
+      },
     );
     undo = NoteUndoController(
       repository,
       uiStore,
       onCommitted: (action, note) {
         workspace.acceptCommittedChange(action.noteId, note);
-        if (note == null) unawaited(tags.pruneNote(action.noteId));
+        if (note == null) {
+          unawaited(tags.pruneNote(action.noteId));
+          unawaited(voice.pruneNote(action.noteId));
+        }
       },
       onUnauthorized: () => unawaited(session.expire()),
     );
@@ -154,6 +165,7 @@ class ProductRuntime {
   late final SessionController session;
   late final ProfileController profile;
   late final LocalTagsController tags;
+  late final LocalVoiceController voice;
   late final NoteUndoController undo;
   late final WorkspaceController workspace;
   late final ConversationController chat;
@@ -173,6 +185,7 @@ class ProductRuntime {
     capture.setAccount(id);
     unawaited(profile.bind(id, session.account?.email ?? '', serverName: session.account?.name));
     unawaited(tags.bind(id));
+    unawaited(voice.bind(id));
     unawaited(undo.bind(id));
     if (old != null) {
       repository.clearAccount(old);
@@ -233,6 +246,7 @@ class ProductRuntime {
     session.dispose();
     profile.dispose();
     tags.dispose();
+    voice.dispose();
     undo.dispose();
     workspace.dispose();
     chat.dispose();

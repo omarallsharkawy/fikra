@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -19,8 +20,10 @@ import '../../data/product/models.dart';
 import '../../data/product/product_preferences.dart';
 import '../../data/product/stt/laptop_stt_client.dart';
 import '../../l10n/localizations.dart';
+import '../workspace/local_voice_controller.dart';
 import '../workspace/product_widgets.dart';
 import '../workspace/tag_picker.dart';
+import '../workspace/voice_clip_card.dart';
 import '../workspace/workspace_controller.dart' show NoteDraft;
 import 'capture_controller.dart';
 import 'laptop_live_dictation_controller.dart';
@@ -38,10 +41,115 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
   bool _transcribing = false;
   bool? _useLocalOverride;
   String _localMode = 'hybrid';
+  String? _transcribingClipId;
+  int _clipChunkDone = 0, _clipChunkTotal = 0;
   ({String title, bool titleVisible, String content, String snippet})? _undoBanner;
   final List<({String title, bool titleVisible, String content})> _history = [];
   Timer? _undoBannerTimer;
   LaptopLiveDictationController? _laptopStt;
+
+  static String _inferAudioMime(String name) {
+    final ext = name.contains('.') ? name.split('.').last.toLowerCase() : '';
+    return switch (ext) {
+      'mp3' => 'audio/mpeg',
+      'wav' => 'audio/wav',
+      'aac' => 'audio/aac',
+      'ogg' => 'audio/ogg',
+      'flac' => 'audio/flac',
+      'webm' => 'audio/webm',
+      _ => 'audio/m4a',
+    };
+  }
+
+  Future<void> _pickAndAttachAudio(ProductRuntime r) async {
+    final projectId = r.workspace.selectedProjectId;
+    if (projectId == null) return;
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['m4a', 'mp3', 'wav', 'aac', 'ogg', 'flac', 'webm'],
+    );
+    if (picked.isEmpty || !mounted || !identical(_runtime, r)) return;
+    final file = picked.first;
+    if (file.path == null) return;
+    await r.voice.attachToDraft(
+      projectId: projectId,
+      sourcePath: file.path!,
+      name: file.name,
+      mimeType: _inferAudioMime(file.name),
+    );
+  }
+
+  Future<void> _keepRecordedClip(ProductRuntime r) async {
+    final clip = r.capture.clip;
+    final projectId = r.workspace.selectedProjectId;
+    if (clip == null || projectId == null) return;
+    final name = 'Voice memo ${TimeOfDay.now().format(context)}';
+    await r.voice.attachToDraft(
+      projectId: projectId,
+      sourcePath: clip.path,
+      name: name,
+      mimeType: clip.mimeType,
+      durationMs: clip.duration.inMilliseconds,
+    );
+    r.capture.clearAfterSave();
+  }
+
+  Future<void> _transcribeSavedClip(
+    ProductRuntime r,
+    LocalVoiceClip clip,
+    LaptopSttSettings sttSettings,
+    bool useLocal,
+  ) async {
+    if (_transcribingClipId != null) return;
+    final accountId = r.workspace.accountId;
+    if (!useLocal && accountId == null) return;
+    setState(() {
+      _transcribingClipId = clip.id;
+      _clipChunkDone = 0;
+      _clipChunkTotal = 0;
+    });
+    try {
+      final recorded = RecordedClip(clip.path, clip.mimeType, Duration(milliseconds: clip.durationMs));
+      final text = useLocal
+          ? await ref.read(laptopSttClientProvider).transcribeFile(
+              sttSettings.url,
+              recorded,
+              mode: _localMode,
+              token: sttSettings.token,
+              onProgress: (done, total, _) {
+                if (mounted) {
+                  setState(() {
+                    _clipChunkDone = done;
+                    _clipChunkTotal = total;
+                  });
+                }
+              },
+            )
+          : await r.repository.transcribe(accountId!, recorded);
+      if (!mounted || !identical(_runtime, r)) return;
+      final trimmed = text.trim();
+      if (trimmed.isNotEmpty) {
+        _appendTranscript(r, trimmed);
+        await r.voice.markTranscribed(clip.id);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is FormatException
+          ? error.message
+          : (useLocal ? 'Audio transcription failed. Check laptop STT server & pairing token.' : context.l10n.rdErr);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: SmartText(message), behavior: SnackBarBehavior.floating));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _transcribingClipId = null;
+          _clipChunkDone = 0;
+          _clipChunkTotal = 0;
+        });
+      }
+    }
+  }
 
   void _pushSnapshot(NoteDraft draft) {
     final snap = (title: draft.title, titleVisible: draft.titleVisible, content: draft.content);
@@ -230,12 +338,36 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
   Future<void> _saveNote(ProductRuntime r) async {
     final w = r.workspace, c = r.capture, l = context.l10n;
     final scope = w.scope;
+    final projectId = w.selectedProjectId;
+    if (projectId != null && c.state == CaptureState.recorded && c.clip != null) {
+      final clip = c.clip!;
+      await r.voice.attachToDraft(
+        projectId: projectId,
+        sourcePath: clip.path,
+        name: 'Voice memo ${TimeOfDay.now().format(context)}',
+        mimeType: clip.mimeType,
+        durationMs: clip.duration.inMilliseconds,
+      );
+      c.clearAfterSave();
+    }
+    if (projectId != null) {
+      final draftClips = r.voice.forDraft(projectId);
+      if (w.draft.content.trim().isEmpty && draftClips.isNotEmpty) {
+        w.updateDraft(
+          title: w.draft.title.trim().isEmpty ? draftClips.first.name : null,
+          content: l.rdVoiceNotePlaceholder,
+        );
+      }
+    }
     final saved = await w.save();
     if (saved == null || !mounted || scope != w.scope || !identical(_runtime, r)) return;
+    if (projectId != null) {
+      await r.voice.bindDraftToNote(projectId, saved.id);
+    }
     _history.clear();
     _dismissUndoBanner();
     c.clearAfterSave();
-    if (context.mounted) {
+    if (mounted) {
       final messenger = ScaffoldMessenger.of(context);
       context.go('/notes');
       messenger.showSnackBar(SnackBar(content: SmartText(l.rdSaved), behavior: SnackBarBehavior.floating));
@@ -244,7 +376,7 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
 
   @override
   Widget build(BuildContext context) => ProductView(
-    listenTo: (r) => [r.workspace, r.capture, r.tags],
+    listenTo: (r) => [r.workspace, r.capture, r.tags, r.voice],
     builder: (context, r) {
       _runtime = r;
       final w = r.workspace, c = r.capture, l = context.l10n;
@@ -268,7 +400,6 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
       final useLocal = _useLocalOverride ?? sttSettings.enabled;
       final laptopStt = useLocal ? _ensureLaptopStt() : _laptopStt;
       VoidCallback? onStartVoice;
-      VoidCallback? onPickAudio;
       if (useLocal && laptopStt != null) {
         onStartVoice = () => unawaited(
           laptopStt.startLive(
@@ -278,15 +409,9 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
             onFinal: (text) => _appendTranscript(r, text),
           ),
         );
-        onPickAudio = () => unawaited(
-          laptopStt.pickAudioAndTranscribe(
-            sttSettings.url,
-            mode: _localMode,
-            token: sttSettings.token,
-            onFinal: (text) => _appendTranscript(r, text),
-          ),
-        );
       }
+      final draftClips = r.voice.forDraft(w.selectedProjectId);
+      final hasDraftAudio = draftClips.isNotEmpty || c.state == CaptureState.recorded;
 
       return PopScope(
         onPopInvokedWithResult: (didPop, _) {
@@ -323,7 +448,34 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
                     wrongProject: wrongProject,
                     attemptProject: attemptProject,
                     problem: problem,
-                    onTranscribe: () => _transcribe(r),
+                    onTranscribe: () {
+                      if (useLocal && r.capture.clip != null) {
+                        unawaited(() async {
+                          final clip = r.capture.clip!;
+                          final projectId = r.workspace.selectedProjectId;
+                          if (projectId == null) return;
+                          final saved = await r.voice.attachToDraft(
+                            projectId: projectId,
+                            sourcePath: clip.path,
+                            name: 'Voice memo ${TimeOfDay.now().format(context)}',
+                            mimeType: clip.mimeType,
+                            durationMs: clip.duration.inMilliseconds,
+                          );
+                          r.capture.clearAfterSave();
+                          if (saved != null && mounted) {
+                            await _transcribeSavedClip(r, saved, sttSettings, true);
+                          }
+                        }());
+                      } else {
+                        unawaited(_transcribe(r));
+                      }
+                    },
+                    onKeepRecorded: () => unawaited(_keepRecordedClip(r)),
+                    onTranscribeSavedClip: (clip) => unawaited(_transcribeSavedClip(r, clip, sttSettings, useLocal)),
+                    draftClips: draftClips,
+                    transcribingClipId: _transcribingClipId,
+                    clipChunkDone: _clipChunkDone,
+                    clipChunkTotal: _clipChunkTotal,
                     laptopStt: useLocal ? laptopStt : null,
                     onKeepUnsaved: useLocal && laptopStt != null
                         ? () {
@@ -358,7 +510,7 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
                     locked: locked,
                     onPickTags: () => _pickTags(r),
                     onStartLaptopVoice: onStartVoice,
-                    onPickAudioFile: onPickAudio,
+                    onPickAudioFile: () => unawaited(_pickAndAttachAudio(r)),
                     laptopSttActive: useLocal && (laptopStt?.active ?? false),
                   ),
                 _ComposerSaveBar(
@@ -367,6 +519,7 @@ class _ComposerState extends ConsumerState<ProductComposerScreen> {
                   keyboard: keyboard,
                   compact: compact,
                   wrongProject: wrongProject,
+                  hasDraftAudio: hasDraftAudio,
                   onClose: () => _close(r),
                   onPickTags: () => _pickTags(r),
                   onSave: () => _saveNote(r),
@@ -502,14 +655,23 @@ class _ComposerBody extends StatelessWidget {
     required this.attemptProject,
     required this.problem,
     required this.onTranscribe,
+    required this.onKeepRecorded,
+    required this.onTranscribeSavedClip,
+    required this.draftClips,
+    this.transcribingClipId,
+    this.clipChunkDone = 0,
+    this.clipChunkTotal = 0,
     this.laptopStt,
     this.onKeepUnsaved,
   });
   final ProductRuntime runtime;
   final bool locked, wrongProject;
-  final String? attemptProject;
+  final String? attemptProject, transcribingClipId;
+  final int clipChunkDone, clipChunkTotal;
   final ProductFailure? problem;
-  final VoidCallback onTranscribe;
+  final VoidCallback onTranscribe, onKeepRecorded;
+  final ValueChanged<LocalVoiceClip> onTranscribeSavedClip;
+  final List<LocalVoiceClip> draftClips;
   final LaptopLiveDictationController? laptopStt;
   final VoidCallback? onKeepUnsaved;
 
@@ -588,17 +750,61 @@ class _ComposerBody extends StatelessWidget {
             ),
           ),
         if (c.failure != null) ProductFailureView(c.failure!, onOpenSettings: openAppSettings),
-        if (c.state == CaptureState.recording) _ComposerRecordingCard(capture: c, onStop: onTranscribe),
+        if (c.state == CaptureState.recording)
+          _ComposerRecordingCard(capture: c, onStop: () => unawaited(c.stop())),
         if (c.active && c.state != CaptureState.recording)
           const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
-        if (c.state == CaptureState.recorded)
-          RdButton(
-            l.apiTranscribe,
-            key: const ValueKey('transcribe-product-voice'),
-            primary: false,
-            onPressed: c.coolingDown || locked ? null : onTranscribe,
+        if (c.state == CaptureState.recorded && c.clip != null) ...[
+          ProductVoiceClipCard(
+            path: c.clip!.path,
+            name: l.rdRecordClip,
+            durationMs: c.clip!.duration.inMilliseconds,
+            onDelete: () => unawaited(c.close()),
           ),
-        if (c.clip != null && !c.active) TextButton(onPressed: c.close, child: SmartText(l.productDiscardRecording)),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: RdButton(
+                    l.rdSaveClip,
+                    key: const ValueKey('keep-recorded-voice'),
+                    primary: false,
+                    onPressed: locked ? null : onKeepRecorded,
+                  ),
+                ),
+                Expanded(
+                  child: RdButton(
+                    l.apiTranscribe,
+                    key: const ValueKey('transcribe-product-voice'),
+                    onPressed: c.coolingDown || locked ? null : onTranscribe,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (draftClips.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 4),
+            child: RdText(l.rdAudioRecordings, size: 12, weight: FontWeight.w600, color: context.rd.muted),
+          ),
+          for (final clip in draftClips)
+            ProductVoiceClipCard(
+              key: ValueKey('draft-clip-${clip.id}'),
+              path: clip.path,
+              name: clip.name,
+              durationMs: clip.durationMs,
+              transcribed: clip.transcribed,
+              transcribing: transcribingClipId == clip.id,
+              progressLabel: transcribingClipId == clip.id && clipChunkTotal > 0
+                  ? '$clipChunkDone / $clipChunkTotal'
+                  : null,
+              onTranscribe: transcribingClipId == null && !locked ? () => onTranscribeSavedClip(clip) : null,
+              onDelete: () => unawaited(runtime.voice.remove(clip.id)),
+            ),
+        ],
         ValueListenableBuilder<int>(
           valueListenable: w.draftListenable,
           builder: (context, _, _) {
@@ -706,9 +912,16 @@ class _ComposerToolStrip extends StatelessWidget {
                     ? null
                     : (onStartLaptopVoice ?? c.start),
               ),
+              if (onStartLaptopVoice != null)
+                _CaptureTool(
+                  l.rdRecordClip,
+                  icon: 'mic',
+                  key: const ValueKey('record-saved-voice'),
+                  onPressed: locked || c.active || c.pickingPdf || laptopSttActive ? null : c.start,
+                ),
               if (onPickAudioFile != null)
                 _CaptureTool(
-                  'Audio',
+                  l.rdAudio,
                   icon: 'wave',
                   key: const ValueKey('import-long-audio'),
                   onPressed: locked || c.active || laptopSttActive ? null : onPickAudioFile,
@@ -748,6 +961,7 @@ class _ComposerSaveBar extends StatelessWidget {
     required this.keyboard,
     required this.compact,
     required this.wrongProject,
+    this.hasDraftAudio = false,
     required this.saveLabel,
     required this.onClose,
     required this.onPickTags,
@@ -755,7 +969,7 @@ class _ComposerSaveBar extends StatelessWidget {
     required this.onStartMic,
   });
   final ProductRuntime runtime;
-  final bool locked, keyboard, compact, wrongProject;
+  final bool locked, keyboard, compact, wrongProject, hasDraftAudio;
   final String saveLabel;
   final VoidCallback onClose, onPickTags, onSave, onStartMic;
 
@@ -774,7 +988,7 @@ class _ComposerSaveBar extends StatelessWidget {
                 !w.draftsReady ||
                 w.coolingDown ||
                 wrongProject ||
-                (w.pendingAttempt == null && !hasContent)
+                (w.pendingAttempt == null && !hasContent && !hasDraftAudio)
             ? null
             : onSave,
       ),
@@ -789,7 +1003,7 @@ class _ComposerSaveBar extends StatelessWidget {
             if (!keyboard)
               ValueListenableBuilder<bool>(
                 valueListenable: w.draftHasContentListenable,
-                builder: (context, hasContent, _) => hasContent
+                builder: (context, hasContent, _) => hasContent || hasDraftAudio
                     ? const SizedBox.shrink()
                     : Padding(
                         padding: const EdgeInsets.only(bottom: 6),
@@ -1122,7 +1336,20 @@ class _SttEngineSheetState extends State<_SttEngineSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        RdText(context.l10n.sttEngineTitle, size: 17, weight: FontWeight.w700),
+        Row(
+          children: [
+            Expanded(
+              child: RdText(
+                context.l10n.sttEngineTitle,
+                size: 21,
+                height: 1.25,
+                weight: FontWeight.w600,
+                serif: true,
+              ),
+            ),
+            RdIconButton('x', label: context.l10n.rdCancel, onPressed: () => Navigator.of(context).pop()),
+          ],
+        ),
         RdText(
           'Switch between Cloud API and your laptop GPU (${_isLan ? "Wi-Fi LAN" : "USB"}) right here. Configure URL/token in Me → Local STT.',
           size: 13,

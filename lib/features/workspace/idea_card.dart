@@ -16,6 +16,7 @@ class ProductIdeaCard extends StatelessWidget {
     this.createdAt,
     this.processing = false,
     this.favorite = false,
+    this.audioCount = 0,
   });
   final String title, content;
   final VoidCallback onOpen;
@@ -23,6 +24,7 @@ class ProductIdeaCard extends StatelessWidget {
   final DateTime? createdAt;
   final bool processing;
   final bool favorite;
+  final int audioCount;
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -68,7 +70,7 @@ class ProductIdeaCard extends StatelessWidget {
             padding: const EdgeInsets.only(top: 5, bottom: 9),
             child: RdText(content, size: 13.8, color: c.muted, lines: 2, height: 1.48),
           ),
-          if (dateLabel != null || tags.isNotEmpty)
+          if (dateLabel != null || tags.isNotEmpty || audioCount > 0)
             Wrap(
               spacing: 6,
               runSpacing: 4,
@@ -76,6 +78,30 @@ class ProductIdeaCard extends StatelessWidget {
               children: [
                 if (dateLabel != null)
                   RdText(dateLabel, size: 11.5, color: c.muted, lines: 1),
+                if (audioCount > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: (c.dark ? c.limeBright : c.lime).withValues(alpha: c.dark ? 0.14 : 0.10),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: (c.dark ? c.limeBright : c.lime).withValues(alpha: 0.4)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 3,
+                      children: [
+                        Icon(Icons.mic_rounded, size: 11.5, color: c.dark ? c.limeBright : c.lime),
+                        RdText(
+                          audioCount > 1 ? '$audioCount ${l.rdAudio}' : l.rdAudio,
+                          size: 11,
+                          weight: FontWeight.w600,
+                          color: c.dark ? c.limeBright : c.lime,
+                          height: 1.25,
+                          lines: 1,
+                        ),
+                      ],
+                    ),
+                  ),
                 for (final t in tags.take(2))
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

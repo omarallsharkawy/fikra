@@ -111,6 +111,8 @@ void main() {
       l = tester.element(find.byType(Scaffold).first).l10n;
       expect(l.localeName, 'en');
       expect(r.profile.name, 'علاء');
+      await tester.drag(find.byType(ListView).last, const Offset(0, -320));
+      await tester.pumpAndSettle();
       await tapVisible(tester, find.text(l.rdExp));
       expect(sharing.exported!['scope'], 'selected_project');
       expect(sharing.exported!['project']['id'], r.workspace.selectedProjectId);

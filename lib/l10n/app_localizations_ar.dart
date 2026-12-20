@@ -3485,4 +3485,67 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get rdDefaultSpace => 'افتراضي';
+
+  @override
+  String get rdImportNotes => 'استيراد نوتاتك';
+
+  @override
+  String get rdDataBackupSection => 'البيانات والنسخ الاحتياطي';
+
+  @override
+  String get rdLangSub => 'لغة الواجهة واتجاه النص';
+
+  @override
+  String get rdThemeSub => 'فاتح أو داكن أو حسب الجهاز';
+
+  @override
+  String get rdProjectsSub => 'إدارة المساحات والتبديل بينها';
+
+  @override
+  String get rdExportSub => 'حفظ نوتات المشروع كملف JSON';
+
+  @override
+  String get rdImportSub => 'استرجاع النوتات من نسخة JSON';
+
+  @override
+  String rdImportedCount(int count) {
+    return 'تم استيراد $count ملاحظة';
+  }
+
+  @override
+  String get rdImportEmpty => 'لا توجد ملاحظات جديدة للاستيراد';
+
+  @override
+  String get rdImportInvalid => 'ملف النسخة الاحتياطية غير صالح';
+
+  @override
+  String get rdAudio => 'صوت';
+
+  @override
+  String get rdRecordClip => 'تسجيل';
+
+  @override
+  String get rdSaveClip => 'حفظ الصوت';
+
+  @override
+  String get rdVoiceNotePlaceholder =>
+      'ملاحظة صوتية — افتحها للاستماع أو التفريغ.';
+
+  @override
+  String get rdAudioRecordings => 'التسجيلات الصوتية';
+
+  @override
+  String get rdTranscribed => 'تم التفريغ';
+
+  @override
+  String get rdTranscriptAdded => 'تمت إضافة التفريغ للملاحظة';
+
+  @override
+  String get rdAddAudio => 'إضافة صوت';
+
+  @override
+  String get rdRecordVoiceMemo => 'تسجيل مقطع صوتي';
+
+  @override
+  String get rdImportAudioFile => 'استيراد ملف صوتي';
 }

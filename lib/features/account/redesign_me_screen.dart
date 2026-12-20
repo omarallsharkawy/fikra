@@ -2,8 +2,10 @@ import '../../core/format.dart';
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,13 +15,29 @@ import '../../app/providers.dart';
 import '../../core/theme/redesign_tokens.dart';
 import '../../core/widgets/redesign_widgets.dart';
 import '../../core/widgets/redesign_segments.dart';
+import '../../data/ids.dart';
 import '../../data/product/models.dart';
+import '../../data/product/repositories.dart';
 import '../../l10n/localizations.dart';
 import '../workspace/note_share.dart';
 import '../workspace/product_widgets.dart';
 import 'laptop_stt_settings_card.dart';
 import 'profile_controller.dart';
 import 'profile_name_sheet.dart';
+
+Future<String?> _pickImportJsonFile() async {
+  final picked = await FilePicker.pickFiles(
+    type: FileType.custom,
+    allowedExtensions: const ['json'],
+  );
+  if (picked.isEmpty) return null;
+  final file = picked.first;
+  if (file.path != null) return await File(file.path!).readAsString();
+  return null;
+}
+
+/// Injectable JSON picker for restoring exported FIKRAH note backups.
+final noteImportPickerProvider = Provider<Future<String?> Function()>((ref) => _pickImportJsonFile);
 
 class ProductMeScreen extends ConsumerStatefulWidget {
   const ProductMeScreen({super.key, required this.runtime});
@@ -30,7 +48,7 @@ class ProductMeScreen extends ConsumerStatefulWidget {
 
 class _MeState extends ConsumerState<ProductMeScreen> {
   String? _scope;
-  bool _exporting = false, _preferencesBusy = false;
+  bool _exporting = false, _importing = false, _preferencesBusy = false;
   ProductFailure? _failure;
   void _loadStats() {
     final w = widget.runtime.workspace;
@@ -112,9 +130,106 @@ class _MeState extends ConsumerState<ProductMeScreen> {
     }
   }
 
+  Future<void> _importNotes() async {
+    if (_importing) return;
+    final r = widget.runtime, w = r.workspace, l = context.l10n;
+    final account = w.accountId, project = w.selected;
+    if (account == null || project == null) return;
+    setState(() {
+      _importing = true;
+      _failure = null;
+    });
+    try {
+      final raw = await ref.read(noteImportPickerProvider)();
+      if (raw == null || !mounted || account != w.accountId || project.id != w.selectedProjectId) return;
+      final dynamic decoded;
+      try {
+        decoded = jsonDecode(raw);
+      } on FormatException {
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: RdText(l.rdImportInvalid), behavior: SnackBarBehavior.floating));
+        }
+        return;
+      }
+      final dynamic rawList = decoded is List ? decoded : (decoded is Map ? decoded['notes'] : null);
+      if (rawList is! List) {
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: RdText(l.rdImportInvalid), behavior: SnackBarBehavior.floating));
+        }
+        return;
+      }
+      final existingNotes = await r.repository.notes(account, project.id);
+      final seen = <(String, String)>{
+        for (final n in existingNotes) ((n.title ?? '').trim(), n.content.trim()),
+      };
+      var imported = 0;
+      for (final item in rawList) {
+        if (item is! Map) continue;
+        final content = item['content'] is String ? (item['content'] as String).trim() : '';
+        if (content.isEmpty) continue;
+        final title = item['title'] is String && (item['title'] as String).trim().isNotEmpty
+            ? (item['title'] as String).trim()
+            : null;
+        final sig = (title ?? '', content);
+        if (seen.contains(sig)) continue;
+        seen.add(sig);
+        final saved = await r.repository.createNote(
+          CreateAttempt(
+            accountId: account,
+            projectId: project.id,
+            key: newId(),
+            content: content,
+            title: title,
+          ),
+        );
+        if (item['is_favorite'] == true && r.repository is FavoriteNotesRepository) {
+          try {
+            await (r.repository as FavoriteNotesRepository).setFavorite(account, saved.id, true);
+          } catch (_) {
+            // Preserve the imported note even if favorite flag is rejected.
+          }
+        }
+        final rawTags = item['device_tags'];
+        if (rawTags is List) {
+          final tagIds = <String>{};
+          for (final rawLabel in rawTags.whereType<String>()) {
+            final label = rawLabel.trim();
+            if (label.isEmpty) continue;
+            final existingTag = r.tags.tags.where((t) => t.label.toLowerCase() == label.toLowerCase()).firstOrNull;
+            final tag = existingTag ?? await r.tags.create(label);
+            if (tag != null) tagIds.add(tag.id);
+          }
+          if (tagIds.isNotEmpty) {
+            await r.tags.assign(saved.id, tagIds);
+          }
+        }
+        imported++;
+      }
+      await w.retryWorkspace();
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: RdText(imported > 0 ? l.rdImportedCount(imported) : l.rdImportEmpty),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+      }
+    } catch (error) {
+      if (mounted && account == w.accountId) setState(() => _failure = ProductFailure.from(error));
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([widget.runtime.workspace, widget.runtime.profile, widget.runtime.undo]),
+    listenable: Listenable.merge([widget.runtime.workspace, widget.runtime.profile, widget.runtime.undo, widget.runtime.voice]),
     builder: (context, _) {
       _loadStats();
       final r = widget.runtime, w = r.workspace, p = r.profile, l = context.l10n;
@@ -145,6 +260,7 @@ class _MeState extends ConsumerState<ProductMeScreen> {
             email: r.session.account?.email ?? '',
             notesCountText: w.failure == null ? '${Fmt.number(l, notesList.length)} $notesLabel' : '— $notesLabel',
             edgesCountText: w.graphFailure == null ? '${Fmt.number(l, edgesList.length)} $edgesLabel' : '— $edgesLabel',
+            audioCount: r.voice.totalCount,
             notesLoading: w.loading,
             edgesLoading: w.graphLoading,
             projectContext: w.projects.any((proj) => !proj.isGeneral)
@@ -156,12 +272,15 @@ class _MeState extends ConsumerState<ProductMeScreen> {
             theme: theme,
             busy: _preferencesBusy,
             exporting: _exporting,
+            importing: _importing,
             canExport: sharing.available && w.selected != null,
+            canImport: w.selected != null,
             showExport: sharing.available,
             projectCount: w.projects.length,
             onLanguageChanged: (v) => _preference(() => ref.read(settingsRepoProvider).setLanguage(v)),
             onThemeChanged: (v) => _preference(() => ref.read(settingsRepoProvider).setTheme(v)),
             onExport: _export,
+            onImport: _importNotes,
           ),
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 4, 8),
@@ -243,12 +362,14 @@ class _MeAccountCard extends StatelessWidget {
     required this.email,
     required this.notesCountText,
     required this.edgesCountText,
+    required this.audioCount,
     required this.notesLoading,
     required this.edgesLoading,
     this.projectContext,
   });
   final ProfileController profile;
   final String email, notesCountText, edgesCountText;
+  final int audioCount;
   final bool notesLoading, edgesLoading;
   final String? projectContext;
 
@@ -339,6 +460,10 @@ class _MeAccountCard extends StatelessWidget {
                 const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2))
               else
                 RdText(edgesCountText, size: 12.5, weight: FontWeight.w600, color: c.muted),
+              if (audioCount > 0) ...[
+                RdText('·', size: 12.5, color: c.muted),
+                RdText('${Fmt.number(l, audioCount)} ${l.rdAudio}', size: 12, color: c.muted),
+              ],
               if (projectContext != null) ...[
                 RdText('·', size: 12.5, color: c.muted),
                 RdText(projectContext!, size: 12, color: c.muted),
@@ -351,45 +476,137 @@ class _MeAccountCard extends StatelessWidget {
   }
 }
 
+class _SettingsIconBadge extends StatelessWidget {
+  const _SettingsIconBadge({required this.iconData});
+  final IconData iconData;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.rd;
+    return Container(
+      width: 34,
+      height: 34,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: c.surface2,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: c.line),
+      ),
+      child: Icon(iconData, size: 18, color: c.text),
+    );
+  }
+}
+
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.trailing,
+    this.busy = false,
+    this.onPressed,
+  });
+  final Widget icon;
+  final String title, subtitle;
+  final Widget? trailing;
+  final bool busy;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.rd;
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: c.text,
+        alignment: AlignmentDirectional.centerStart,
+        minimumSize: const Size(44, 52),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      ),
+      child: Row(
+        spacing: 12,
+        children: [
+          busy
+              ? const SizedBox.square(
+                  dimension: 34,
+                  child: Center(child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+                )
+              : icon,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                RdText(title, size: 14.5, weight: FontWeight.w600, height: 1.25),
+                RdText(subtitle, size: 11.5, color: c.muted, lines: 1),
+              ],
+            ),
+          ),
+          ?trailing,
+          RdIcon('chev', size: 16, color: c.muted),
+        ],
+      ),
+    );
+  }
+}
+
 class _MePreferencesCard extends StatelessWidget {
   const _MePreferencesCard({
     required this.language,
     required this.theme,
     required this.busy,
     required this.exporting,
+    required this.importing,
     required this.canExport,
+    required this.canImport,
     required this.showExport,
     required this.projectCount,
     required this.onLanguageChanged,
     required this.onThemeChanged,
     required this.onExport,
+    required this.onImport,
   });
   final AppLanguage language;
   final AppTheme theme;
-  final bool busy, exporting, canExport, showExport;
+  final bool busy, exporting, importing, canExport, canImport, showExport;
   final int projectCount;
   final ValueChanged<AppLanguage> onLanguageChanged;
   final ValueChanged<AppTheme> onThemeChanged;
-  final VoidCallback onExport;
+  final VoidCallback onExport, onImport;
 
   @override
   Widget build(BuildContext context) {
-    final l = context.l10n;
+    final l = context.l10n, c = context.rd;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 4, 8),
-          child: RdText(l.rdPreferencesSection, size: 11, weight: FontWeight.w700, letterSpacing: 1.0, color: context.rd.muted),
+          child: RdText(l.rdPreferencesSection, size: 11, weight: FontWeight.w700, letterSpacing: 1.0, color: c.muted),
         ),
         RdCard(
           margin: 12,
           padding: 12,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 6,
+            spacing: 8,
             children: [
-              RdText(l.rdLang, size: 13.5, weight: FontWeight.w600),
+              Row(
+                spacing: 12,
+                children: [
+                  const _SettingsIconBadge(iconData: Icons.language_rounded),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        RdText(l.rdLang, size: 14.5, weight: FontWeight.w600, height: 1.25),
+                        RdText(l.rdLangSub, size: 11.5, color: c.muted, lines: 1),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
               RdSegments<AppLanguage>(
                 values: {
                   AppLanguage.system: l.languageSystem,
@@ -399,8 +616,22 @@ class _MePreferencesCard extends StatelessWidget {
                 selected: language,
                 onChanged: busy ? null : onLanguageChanged,
               ),
-              const Divider(height: 10),
-              RdText(l.rdTheme, size: 13.5, weight: FontWeight.w600),
+              const Divider(height: 8),
+              Row(
+                spacing: 12,
+                children: [
+                  const _SettingsIconBadge(iconData: Icons.contrast_rounded),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        RdText(l.rdTheme, size: 14.5, weight: FontWeight.w600, height: 1.25),
+                        RdText(l.rdThemeSub, size: 11.5, color: c.muted, lines: 1),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
               RdSegments<AppTheme>(
                 values: {AppTheme.light: l.rdLight, AppTheme.dark: l.rdDark, AppTheme.system: l.rdSys},
                 selected: theme,
@@ -411,58 +642,56 @@ class _MePreferencesCard extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 4, 8),
-          child: RdText(l.rdWorkspaceVoiceSection, size: 11, weight: FontWeight.w700, letterSpacing: 1.0, color: context.rd.muted),
+          child: RdText(l.rdWorkspaceVoiceSection, size: 11, weight: FontWeight.w700, letterSpacing: 1.0, color: c.muted),
         ),
         RdCard(
           margin: 12,
-          padding: 12,
+          padding: 10,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextButton(
+              _SettingsRow(
                 key: const ValueKey('me-manage-projects'),
+                icon: const _SettingsIconBadge(iconData: Icons.folder_outlined),
+                title: l.projectsTitle,
+                subtitle: l.rdProjectsSub,
+                trailing: RdChip('${Fmt.number(l, projectCount)} · ${l.rdManage}', small: true),
                 onPressed: () => context.push('/settings/projects'),
-                style: TextButton.styleFrom(
-                  foregroundColor: context.rd.text,
-                  alignment: AlignmentDirectional.centerStart,
-                  minimumSize: const Size(44, 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                ),
-                child: Row(
-                  spacing: 12,
-                  children: [
-                    const RdIcon('file', size: 20),
-                    Expanded(child: RdText(l.projectsTitle)),
-                    RdChip('${Fmt.number(l, projectCount)} · ${l.rdManage}', small: true),
-                    RdIcon('chev', size: 16, color: context.rd.muted),
-                  ],
-                ),
               ),
               const Divider(height: 6),
               const LaptopSttSettingsRow(),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 4, 8),
+          child: RdText(l.rdDataBackupSection, size: 11, weight: FontWeight.w700, letterSpacing: 1.0, color: c.muted),
+        ),
+        RdCard(
+          margin: 12,
+          padding: 10,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               if (showExport) ...[
-                const Divider(height: 6),
-                TextButton(
+                _SettingsRow(
+                  key: const ValueKey('me-export-notes'),
+                  icon: const _SettingsIconBadge(iconData: Icons.upload_file_rounded),
+                  title: l.rdExp,
+                  subtitle: l.rdExportSub,
+                  busy: exporting,
                   onPressed: exporting || !canExport ? null : onExport,
-                  style: TextButton.styleFrom(
-                    foregroundColor: context.rd.text,
-                    alignment: AlignmentDirectional.centerStart,
-                    minimumSize: const Size(44, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                  ),
-                  child: Row(
-                    spacing: 12,
-                    children: [
-                      if (exporting)
-                        const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                      else
-                        const RdIcon('share', size: 20),
-                      Expanded(child: RdText(l.rdExp)),
-                      RdIcon('chev', size: 16, color: context.rd.muted),
-                    ],
-                  ),
                 ),
+                const Divider(height: 6),
               ],
+              _SettingsRow(
+                key: const ValueKey('me-import-notes'),
+                icon: const _SettingsIconBadge(iconData: Icons.download_rounded),
+                title: l.rdImportNotes,
+                subtitle: l.rdImportSub,
+                busy: importing,
+                onPressed: importing || !canImport ? null : onImport,
+              ),
             ],
           ),
         ),

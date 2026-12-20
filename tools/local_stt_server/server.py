@@ -24,6 +24,7 @@ from .chunker import (
     AudioChunk,
     SpeechSpan,
     decode_to_wav_16k_mono,
+    ensure_full_audio_coverage,
     pack_speech_chunks,
     read_wav_pcm16_slice,
     stitch_chunks,
@@ -64,18 +65,29 @@ def _run_chunked_transcription(
     cancel_event: threading.Event,
     on_progress=None,
     mode: str = "hybrid",
+    vad_mode: str = "auto",
 ) -> tuple[str, int]:
-    """Segments a WAV via Silero VAD v6.2, transcribes sequentially, and stitches overlaps."""
+    """Segments a WAV via Silero VAD v6.2 + full-coverage fallback, then stitches overlaps."""
     if duration_s > cfg.max_audio_minutes * 60:
         raise ValueError(f"Audio exceeds {cfg.max_audio_minutes} minutes limit.")
-    spans = engine.detect_speech_spans(wav_path)
-    if not spans:
+    use_vad = (vad_mode or "auto").strip().lower() != "off"
+    if use_vad:
+        raw_spans = engine.detect_speech_spans(wav_path)
+        spans = ensure_full_audio_coverage(raw_spans, wav_path, duration_s)
+        if not spans:
+            spans = [SpeechSpan(0.0, duration_s)]
+    else:
+        raw_spans = []
         spans = [SpeechSpan(0.0, duration_s)]
     chunks = pack_speech_chunks(
         spans,
         target_sec=cfg.chunk_target_sec,
         max_sec=cfg.chunk_max_sec,
         overlap_sec=cfg.chunk_overlap_sec,
+    )
+    print(
+        f"[transcribe] duration={duration_s:.1f}s vad_mode={vad_mode} vad_spans={len(raw_spans)} covered_spans={len(spans)} chunks={len(chunks)} mode={mode}",
+        flush=True,
     )
     if not chunks:
         return "", 0
@@ -150,11 +162,17 @@ async def cancel_job(request: Request, job_id: str) -> dict:
 
 
 @app.post("/v1/transcriptions")
-async def transcribe_upload(request: Request, file: UploadFile = File(...), mode: str = "hybrid"):
+async def transcribe_upload(
+    request: Request,
+    file: UploadFile = File(...),
+    mode: str = "hybrid",
+    vad_mode: str = "auto",
+):
     host = request.client.host if request.client else None
     if not _token_ok(request.headers.get("x-fikrah-token") or request.query_params.get("token"), client_host=host):
         raise HTTPException(status_code=401, detail="Invalid or missing pairing token.")
     selected_mode = _normalize_mode(mode)
+    selected_vad = "off" if (vad_mode or "auto").strip().lower() == "off" else "auto"
     accept = request.headers.get("accept", "")
     stream_sse = "text/event-stream" in accept
     job_id = uuid.uuid4().hex
@@ -178,7 +196,7 @@ async def transcribe_upload(request: Request, file: UploadFile = File(...), mode
         started = time.perf_counter()
         try:
             text, count = await asyncio.to_thread(
-                _run_chunked_transcription, wav_path, duration_s, work_dir, cancel_event, None, selected_mode
+                _run_chunked_transcription, wav_path, duration_s, work_dir, cancel_event, None, selected_mode, selected_vad
             )
             return JSONResponse(
                 {
@@ -215,6 +233,7 @@ async def transcribe_upload(request: Request, file: UploadFile = File(...), mode
                     {"type": "chunk_progress", "done": done, "total": total, "text": partial}
                 ),
                 mode=selected_mode,
+                vad_mode=selected_vad,
             )
             push(
                 {

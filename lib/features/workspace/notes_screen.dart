@@ -96,7 +96,7 @@ class _ProductNotesScreenState extends ConsumerState<ProductNotesScreen> {
 
   @override
   Widget build(BuildContext context) => ProductView(
-    listenTo: (r) => [r.workspace, r.profile, r.tags, r.undo],
+    listenTo: (r) => [r.workspace, r.profile, r.tags, r.undo, r.voice],
     builder: (context, r) {
       final w = r.workspace, l = context.l10n;
       _namePrompt(r);
@@ -267,6 +267,7 @@ class _ProductNotesScreenState extends ConsumerState<ProductNotesScreen> {
     createdAt: createdAt,
     processing: processing,
     favorite: favorite,
+    audioCount: r.voice.forNote(id).length,
     onOpen: () => context.push('/note/$id'),
   );
 }

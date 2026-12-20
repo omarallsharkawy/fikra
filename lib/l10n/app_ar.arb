@@ -2310,5 +2310,32 @@
   "rdEdit": "تعديل",
   "rdAboutFikrah": "عن فِكرة",
   "rdVersionLabel": "الإصدار 1.2 · Warm Editorial",
-  "rdDefaultSpace": "افتراضي"
+  "rdDefaultSpace": "افتراضي",
+  "rdImportNotes": "استيراد نوتاتك",
+  "rdDataBackupSection": "البيانات والنسخ الاحتياطي",
+  "rdLangSub": "لغة الواجهة واتجاه النص",
+  "rdThemeSub": "فاتح أو داكن أو حسب الجهاز",
+  "rdProjectsSub": "إدارة المساحات والتبديل بينها",
+  "rdExportSub": "حفظ نوتات المشروع كملف JSON",
+  "rdImportSub": "استرجاع النوتات من نسخة JSON",
+  "rdImportedCount": "تم استيراد {count} ملاحظة",
+  "@rdImportedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rdImportEmpty": "لا توجد ملاحظات جديدة للاستيراد",
+  "rdImportInvalid": "ملف النسخة الاحتياطية غير صالح",
+  "rdAudio": "صوت",
+  "rdRecordClip": "تسجيل",
+  "rdSaveClip": "حفظ الصوت",
+  "rdVoiceNotePlaceholder": "ملاحظة صوتية — افتحها للاستماع أو التفريغ.",
+  "rdAudioRecordings": "التسجيلات الصوتية",
+  "rdTranscribed": "تم التفريغ",
+  "rdTranscriptAdded": "تمت إضافة التفريغ للملاحظة",
+  "rdAddAudio": "إضافة صوت",
+  "rdRecordVoiceMemo": "تسجيل مقطع صوتي",
+  "rdImportAudioFile": "استيراد ملف صوتي"
 }

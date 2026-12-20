@@ -29,13 +29,44 @@ class ProductNoteGraph extends StatefulWidget {
     this.categories = const {},
     this.titles = const {},
     this.snippets = const {},
+    this.onInteractingChanged,
   });
   final KnowledgeGraph graph;
   final Map<String, List<LocalTag>> categories;
   final Map<String, String> titles;
   final Map<String, String> snippets;
+  final ValueChanged<bool>? onInteractingChanged;
   @override
   State<ProductNoteGraph> createState() => _ProductNoteGraphState();
+}
+
+/// Accepts eagerly on two-finger pinch so outer scroll views never steal diagonal zoom gestures.
+class _MapScaleGestureRecognizer extends ScaleGestureRecognizer {
+  _MapScaleGestureRecognizer();
+  final Set<int> _activePointers = {};
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    _activePointers.add(event.pointer);
+    super.addAllowedPointer(event);
+    if (_activePointers.length >= 2) {
+      resolve(GestureDisposition.accepted);
+    }
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _activePointers.remove(event.pointer);
+    }
+    super.handleEvent(event);
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    _activePointers.clear();
+    super.didStopTrackingLastPointer(pointer);
+  }
 }
 
 /// Isolates per-node drag and viewport pan/zoom updates from widget-tree rebuilds.
@@ -103,12 +134,18 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
   bool _layingOut = true, _layoutFailed = false;
   double _startScale = 1;
   double _gestureBase = 1;
-  int _gesturePointers = 1;
-  Offset? _pointerOrigin;
+  int _gesturePointers = 0;
   String? _pressedNode;
   final _pointerPositions = <int, Offset>{};
+  bool _interacting = false;
   Offset _dragOffset = Offset.zero;
   Offset _anchor = Offset.zero;
+
+  void _setInteracting(bool active) {
+    if (_interacting == active) return;
+    _interacting = active;
+    widget.onInteractingChanged?.call(active);
+  }
   String _title(KnowledgeGraphNode n) => widget.titles[n.id] ?? n.title ?? context.l10n.rdUntitled;
 
   Map<String, int> _computeDegree() {
@@ -296,53 +333,82 @@ class _ProductNoteGraphState extends State<ProductNoteGraph> {
                               child: Listener(
                                 onPointerDown: (event) {
                                   _pointerPositions[event.pointer] = event.localPosition;
-                                  _pointerOrigin =
-                                      _pointerPositions.values.reduce((a, b) => a + b) /
-                                      _pointerPositions.length.toDouble();
+                                  _setInteracting(true);
                                   if (_pointerPositions.length == 1) {
                                     _pressedNode = _hit(event.localPosition);
+                                  } else {
+                                    _pressedNode = null;
+                                    _dragging = null;
                                   }
                                 },
                                 onPointerMove: (event) => _pointerPositions[event.pointer] = event.localPosition,
-                                onPointerUp: (event) => _pointerPositions.remove(event.pointer),
-                                onPointerCancel: (event) => _pointerPositions.remove(event.pointer),
-                                child: GestureDetector(
+                                onPointerUp: (event) {
+                                  _pointerPositions.remove(event.pointer);
+                                  if (_pointerPositions.isEmpty) _setInteracting(false);
+                                },
+                                onPointerCancel: (event) {
+                                  _pointerPositions.remove(event.pointer);
+                                  if (_pointerPositions.isEmpty) _setInteracting(false);
+                                },
+                                child: RawGestureDetector(
                                   behavior: HitTestBehavior.opaque,
-                                  dragStartBehavior: DragStartBehavior.down,
-                                  onLongPress: _controls,
-                                  onScaleStart: (d) {
-                                    _startScale = _motion.scale;
-                                    _gestureBase = 1;
-                                    _gesturePointers = d.pointerCount;
-                                    _anchor = _motion.world(_pointerOrigin ?? d.localFocalPoint);
-                                    _dragging = d.pointerCount == 1 ? _pressedNode : null;
-                                    _dragOffset = _dragging == null ? Offset.zero : _positions[_dragging!]! - _anchor;
-                                  },
-                                  onScaleUpdate: (d) {
-                                    if (_gesturePointers != d.pointerCount) {
-                                      _gesturePointers = d.pointerCount;
-                                      _gestureBase = d.scale;
-                                      _startScale = _motion.scale;
-                                      _anchor = _motion.world(d.localFocalPoint);
-                                      _dragging = null;
-                                    }
-                                    if (_dragging != null && d.pointerCount == 1) {
-                                      final next = _motion.world(d.localFocalPoint) + _dragOffset;
-                                      _positions[_dragging!] = next;
-                                      _motion.moveNode(_dragging!, next);
-                                    } else {
-                                      _dragging = null;
-                                      final nextScale = (_startScale * d.scale / _gestureBase).clamp(.2, 3.0);
-                                      final nextTranslation = d.localFocalPoint - _anchor * nextScale;
-                                      _motion.setViewport(nextScale, nextTranslation);
-                                    }
-                                  },
-                                  onScaleEnd: (_) {
-                                    if (_dragging != null) {
-                                      _fixed.add(_dragging!);
-                                      _dragging = null;
-                                      _layout(dragged: true);
-                                    }
+                                  gestures: <Type, GestureRecognizerFactory>{
+                                    _MapScaleGestureRecognizer:
+                                        GestureRecognizerFactoryWithHandlers<_MapScaleGestureRecognizer>(
+                                          () => _MapScaleGestureRecognizer(),
+                                          (instance) {
+                                            instance
+                                              ..dragStartBehavior = DragStartBehavior.down
+                                              ..onStart = (d) {
+                                                _startScale = _motion.scale;
+                                                _gestureBase = 1.0;
+                                                _gesturePointers = d.pointerCount;
+                                                _anchor = _motion.world(d.localFocalPoint);
+                                                _dragging = d.pointerCount == 1 ? _pressedNode : null;
+                                                _dragOffset =
+                                                    _dragging == null ? Offset.zero : _positions[_dragging!]! - _anchor;
+                                              }
+                                              ..onUpdate = (d) {
+                                                if (_gesturePointers != d.pointerCount) {
+                                                  _gesturePointers = d.pointerCount;
+                                                  _gestureBase = d.scale == 0 ? 1.0 : d.scale;
+                                                  _startScale = _motion.scale;
+                                                  _anchor = _motion.world(d.localFocalPoint);
+                                                  _dragging = null;
+                                                  return;
+                                                }
+                                                if (_dragging != null && d.pointerCount == 1) {
+                                                  final next = _motion.world(d.localFocalPoint) + _dragOffset;
+                                                  _positions[_dragging!] = next;
+                                                  _motion.moveNode(_dragging!, next);
+                                                } else if (d.pointerCount == 1) {
+                                                  final nextTranslation = d.localFocalPoint - _anchor * _startScale;
+                                                  _motion.setViewport(_startScale, nextTranslation);
+                                                } else {
+                                                  _dragging = null;
+                                                  final safeBase = _gestureBase == 0 ? 1.0 : _gestureBase;
+                                                  final nextScale = (_startScale * (d.scale / safeBase)).clamp(0.25, 3.0);
+                                                  final nextTranslation = d.localFocalPoint - _anchor * nextScale;
+                                                  _motion.setViewport(nextScale, nextTranslation);
+                                                }
+                                              }
+                                              ..onEnd = (_) {
+                                                _gesturePointers = 0;
+                                                if (_dragging != null) {
+                                                  _fixed.add(_dragging!);
+                                                  _dragging = null;
+                                                  _layout(dragged: true);
+                                                }
+                                              };
+                                          },
+                                        ),
+                                    LongPressGestureRecognizer:
+                                        GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+                                          () => LongPressGestureRecognizer(),
+                                          (instance) {
+                                            instance.onLongPress = _controls;
+                                          },
+                                        ),
                                   },
                                   child: ClipRect(
                                     child: RepaintBoundary(

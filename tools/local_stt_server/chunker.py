@@ -270,3 +270,60 @@ def stitch_chunks(
         prev_words = words
 
     return "".join(result_parts).strip()
+
+
+def wav_slice_rms(wav_path: Path, start_s: float, end_s: float) -> float:
+    """Computes PCM16 RMS amplitude for [start_s, end_s] of a mono WAV without loading full file."""
+    if end_s <= start_s:
+        return 0.0
+    with wave.open(str(wav_path), "rb") as src:
+        sr = src.getframerate() or 16000
+        total = src.getnframes()
+        start_f = max(0, min(total, int(round(start_s * sr))))
+        end_f = max(start_f, min(total, int(round(end_s * sr))))
+        if end_f <= start_f:
+            return 0.0
+        src.setpos(start_f)
+        # Sample up to 60s evenly across huge gaps to stay instant.
+        count = end_f - start_f
+        raw = src.readframes(count)
+    samples = array.array("h")
+    samples.frombytes(raw[: len(raw) - (len(raw) % 2)])
+    if not samples:
+        return 0.0
+    step = max(1, len(samples) // 96000)
+    picked = samples[::step]
+    return math.sqrt(sum(float(s) * float(s) for s in picked) / len(picked))
+
+
+def ensure_full_audio_coverage(
+    spans: list[SpeechSpan],
+    wav_path: Path,
+    duration_s: float,
+    *,
+    min_gap_sec: float = 8.0,
+    window_sec: float = 4.0,
+    min_rms: float = 120.0,
+) -> list[SpeechSpan]:
+    """Recovers non-silent intervals skipped by Silero VAD (e.g., singing or music in songs)."""
+    if duration_s <= 0.0:
+        return spans
+    merged = _merge_overlapping([s for s in spans if s.duration_s > 0.05])
+    recovered: list[SpeechSpan] = list(merged)
+
+    def _check_gap(start_s: float, end_s: float) -> None:
+        if end_s - start_s < min_gap_sec:
+            return
+        pos = start_s
+        while pos < end_s - 0.1:
+            nxt = min(end_s, pos + window_sec)
+            if wav_slice_rms(wav_path, pos, nxt) >= min_rms:
+                recovered.append(SpeechSpan(pos, nxt))
+            pos = nxt
+
+    cursor = 0.0
+    for span in merged:
+        _check_gap(cursor, span.start_s)
+        cursor = max(cursor, span.end_s)
+    _check_gap(cursor, duration_s)
+    return _merge_overlapping(recovered)

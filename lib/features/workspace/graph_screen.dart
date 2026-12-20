@@ -31,7 +31,7 @@ class _ProductGraphScreenState extends ConsumerState<ProductGraphScreen> {
   String? _project;
   int _revision = -1;
   bool _coach = true;
-  bool _dirty = true, _visible = false, _loadScheduled = false;
+  bool _dirty = true, _visible = false, _loadScheduled = false, _mapInteracting = false;
   _GraphFilter _filter = _GraphFilter.all;
   @override
   void initState() {
@@ -123,6 +123,7 @@ class _ProductGraphScreenState extends ConsumerState<ProductGraphScreen> {
       );
       return RdPage(
         title: l.rdMap,
+        physics: _mapInteracting ? const NeverScrollableScrollPhysics() : null,
         trailing: w.selected == null ? null : ProjectSwitcherPill(workspace: w),
         children: [
           Padding(
@@ -230,6 +231,9 @@ class _ProductGraphScreenState extends ConsumerState<ProductGraphScreen> {
                   for (final n in nodes)
                     if ((contents[n.id] ?? '').trim().isNotEmpty)
                       n.id: contents[n.id]!.trim().replaceAll(RegExp(r'\s+'), ' '),
+                },
+                onInteractingChanged: (active) {
+                  if (mounted && _mapInteracting != active) setState(() => _mapInteracting = active);
                 },
               ),
             ),

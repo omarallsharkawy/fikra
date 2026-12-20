@@ -5791,6 +5791,126 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'افتراضي'**
   String get rdDefaultSpace;
+
+  /// No description provided for @rdImportNotes.
+  ///
+  /// In ar, this message translates to:
+  /// **'استيراد نوتاتك'**
+  String get rdImportNotes;
+
+  /// No description provided for @rdDataBackupSection.
+  ///
+  /// In ar, this message translates to:
+  /// **'البيانات والنسخ الاحتياطي'**
+  String get rdDataBackupSection;
+
+  /// No description provided for @rdLangSub.
+  ///
+  /// In ar, this message translates to:
+  /// **'لغة الواجهة واتجاه النص'**
+  String get rdLangSub;
+
+  /// No description provided for @rdThemeSub.
+  ///
+  /// In ar, this message translates to:
+  /// **'فاتح أو داكن أو حسب الجهاز'**
+  String get rdThemeSub;
+
+  /// No description provided for @rdProjectsSub.
+  ///
+  /// In ar, this message translates to:
+  /// **'إدارة المساحات والتبديل بينها'**
+  String get rdProjectsSub;
+
+  /// No description provided for @rdExportSub.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ نوتات المشروع كملف JSON'**
+  String get rdExportSub;
+
+  /// No description provided for @rdImportSub.
+  ///
+  /// In ar, this message translates to:
+  /// **'استرجاع النوتات من نسخة JSON'**
+  String get rdImportSub;
+
+  /// No description provided for @rdImportedCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم استيراد {count} ملاحظة'**
+  String rdImportedCount(int count);
+
+  /// No description provided for @rdImportEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد ملاحظات جديدة للاستيراد'**
+  String get rdImportEmpty;
+
+  /// No description provided for @rdImportInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملف النسخة الاحتياطية غير صالح'**
+  String get rdImportInvalid;
+
+  /// No description provided for @rdAudio.
+  ///
+  /// In ar, this message translates to:
+  /// **'صوت'**
+  String get rdAudio;
+
+  /// No description provided for @rdRecordClip.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل'**
+  String get rdRecordClip;
+
+  /// No description provided for @rdSaveClip.
+  ///
+  /// In ar, this message translates to:
+  /// **'حفظ الصوت'**
+  String get rdSaveClip;
+
+  /// No description provided for @rdVoiceNotePlaceholder.
+  ///
+  /// In ar, this message translates to:
+  /// **'ملاحظة صوتية — افتحها للاستماع أو التفريغ.'**
+  String get rdVoiceNotePlaceholder;
+
+  /// No description provided for @rdAudioRecordings.
+  ///
+  /// In ar, this message translates to:
+  /// **'التسجيلات الصوتية'**
+  String get rdAudioRecordings;
+
+  /// No description provided for @rdTranscribed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم التفريغ'**
+  String get rdTranscribed;
+
+  /// No description provided for @rdTranscriptAdded.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمت إضافة التفريغ للملاحظة'**
+  String get rdTranscriptAdded;
+
+  /// No description provided for @rdAddAudio.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة صوت'**
+  String get rdAddAudio;
+
+  /// No description provided for @rdRecordVoiceMemo.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل مقطع صوتي'**
+  String get rdRecordVoiceMemo;
+
+  /// No description provided for @rdImportAudioFile.
+  ///
+  /// In ar, this message translates to:
+  /// **'استيراد ملف صوتي'**
+  String get rdImportAudioFile;
 }
 
 class _AppLocalizationsDelegate

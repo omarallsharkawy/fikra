@@ -1,27 +1,37 @@
 import '../../core/widgets/smart_text.dart';
 import '../../core/widgets/smart_input.dart';
 
+import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:record/record.dart';
 
 import '../../app/product_runtime.dart';
+import '../../app/product_state_providers.dart';
+import '../../app/providers.dart';
 import '../../core/format.dart';
 import '../../core/theme/redesign_tokens.dart';
 import '../../core/widgets/redesign_widgets.dart';
 import '../../core/widgets/redesign_segments.dart';
+import '../../data/files/attachment_store.dart';
 import '../../data/ids.dart';
 import '../../data/product/models.dart';
 import '../../l10n/localizations.dart';
 import 'idea_card.dart';
+import 'local_voice_controller.dart';
 import 'note_share.dart';
 import 'note_undo_controller.dart';
 import 'note_undo_feedback.dart';
 import 'notes_screen.dart' show rdNoteTitle;
 import 'product_widgets.dart';
 import 'tag_picker.dart';
+import 'voice_clip_card.dart';
 import 'word_diff.dart';
 import '../account/redesign_auth_field.dart';
 
@@ -45,6 +55,8 @@ class ProductNoteScreen extends ConsumerStatefulWidget {
 class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
   final _scroll = ScrollController();
   bool _scrolled = false, _sharing = false;
+  String? _transcribingClipId;
+  int _clipChunkDone = 0, _clipChunkTotal = 0;
   _DiffMode _mode = _DiffMode.changes;
   String? _before, _after;
   List<WordChange> _changes = const [];
@@ -81,6 +93,152 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
     final selected = await pickNoteTags(context, r.tags, r.tags.forNote(n.id).map((t) => t.id).toSet());
     if (mounted && widget.id == n.id && scope == r.workspace.scope && selected != null) {
       await r.tags.assign(n.id, selected);
+    }
+  }
+
+  static String _inferAudioMime(String name) {
+    final ext = name.contains('.') ? name.split('.').last.toLowerCase() : '';
+    return switch (ext) {
+      'mp3' => 'audio/mpeg',
+      'wav' => 'audio/wav',
+      'aac' => 'audio/aac',
+      'ogg' => 'audio/ogg',
+      'flac' => 'audio/flac',
+      'webm' => 'audio/webm',
+      _ => 'audio/m4a',
+    };
+  }
+
+  Future<void> _addAudio(ProductRuntime r, KnowledgeNote n) async {
+    final l = context.l10n;
+    final choice = await rdSheet<String>(
+      context,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          Row(
+            children: [
+              Expanded(child: RdText(l.rdAddAudio, size: 21, height: 1.25, weight: FontWeight.w600, serif: true)),
+              RdIconButton('x', label: l.rdCancel, onPressed: () => Navigator.of(context).pop()),
+            ],
+          ),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+            leading: const RdIcon('mic'),
+            title: RdText(l.rdRecordVoiceMemo, weight: FontWeight.w600),
+            onTap: () => Navigator.of(context).pop('record'),
+          ),
+          const Divider(height: 2),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+            leading: const RdIcon('wave'),
+            title: RdText(l.rdImportAudioFile, weight: FontWeight.w600),
+            onTap: () => Navigator.of(context).pop('import'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null || widget.id != n.id) return;
+    if (choice == 'import') {
+      final picked = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['m4a', 'mp3', 'wav', 'aac', 'ogg', 'flac', 'webm'],
+      );
+      if (picked.isEmpty || !mounted) return;
+      final file = picked.first;
+      if (file.path == null) return;
+      await r.voice.attachToNote(
+        noteId: n.id,
+        sourcePath: file.path!,
+        name: file.name,
+        mimeType: _inferAudioMime(file.name),
+      );
+    } else if (choice == 'record') {
+      await rdSheet<void>(
+        context,
+        child: _NoteRecordSheet(
+          permission: ref.read(microphonePermissionProvider),
+          attachments: ref.read(attachmentStoreProvider),
+          createRecorder: ref.read(audioRecorderFactoryProvider),
+          onSaved: (path, durationMs) async {
+            final name = 'Voice memo ${TimeOfDay.now().format(context)}';
+            await r.voice.attachToNote(
+              noteId: n.id,
+              sourcePath: path,
+              name: name,
+              mimeType: 'audio/m4a',
+              durationMs: durationMs,
+            );
+          },
+        ),
+      );
+    }
+  }
+
+  Future<void> _transcribeNoteClip(ProductRuntime r, KnowledgeNote n, LocalVoiceClip clip) async {
+    if (_transcribingClipId != null) return;
+    final stt = ref.read(laptopSttSettingsProvider);
+    final accountId = r.workspace.accountId;
+    if (!stt.enabled && accountId == null) return;
+    final l = context.l10n;
+    setState(() {
+      _transcribingClipId = clip.id;
+      _clipChunkDone = 0;
+      _clipChunkTotal = 0;
+    });
+    try {
+      final recorded = RecordedClip(clip.path, clip.mimeType, Duration(milliseconds: clip.durationMs));
+      final text = stt.enabled
+          ? await ref.read(laptopSttClientProvider).transcribeFile(
+              stt.url,
+              recorded,
+              mode: 'hybrid',
+              token: stt.token,
+              onProgress: (done, total, _) {
+                if (mounted) {
+                  setState(() {
+                    _clipChunkDone = done;
+                    _clipChunkTotal = total;
+                  });
+                }
+              },
+            )
+          : await r.repository.transcribe(accountId!, recorded);
+      if (!mounted) return;
+      final trimmed = text.trim();
+      if (trimmed.isEmpty) return;
+      final existing = (r.workspace.detailFor(n.id)?.content ?? n.content).trim();
+      final nextContent = existing.isEmpty || existing == l.rdVoiceNotePlaceholder
+          ? trimmed
+          : '$existing\n\n$trimmed';
+      final ok = await r.workspace.edit(NotePatch(content: nextContent), noteId: n.id);
+      if (!mounted) return;
+      if (ok) {
+        await r.voice.markTranscribed(clip.id);
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: RdText(l.rdTranscriptAdded), behavior: SnackBarBehavior.floating));
+        }
+      }
+    } catch (error) {
+      if (!mounted) return;
+      final msg = error is FormatException
+          ? error.message
+          : (stt.enabled ? 'Audio transcription failed. Check laptop STT server & pairing token.' : l.rdErr);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: RdText(msg), behavior: SnackBarBehavior.floating));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _transcribingClipId = null;
+          _clipChunkDone = 0;
+          _clipChunkTotal = 0;
+        });
+      }
     }
   }
 
@@ -304,7 +462,7 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
 
   @override
   Widget build(BuildContext context) => ProductView(
-    listenTo: (r) => [r.workspace, r.tags, r.undo],
+    listenTo: (r) => [r.workspace, r.tags, r.undo, r.voice],
     builder: (context, r) {
       final w = r.workspace, l = context.l10n;
       final note = w.detailFor(widget.id);
@@ -436,9 +594,35 @@ class _ProductNoteScreenState extends ConsumerState<ProductNoteScreen> {
                     semanticsLabel: l.rdTag,
                     onPressed: () => _tags(r, note),
                   ),
+                  RdChip(
+                    l.rdAudio,
+                    key: const ValueKey('note-add-audio'),
+                    icon: 'mic',
+                    onPressed: () => _addAudio(r, note),
+                  ),
                 ],
               ),
             ),
+            if (r.voice.forNote(note.id).isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 4),
+                child: RdText(l.rdAudioRecordings, size: 12.5, weight: FontWeight.w600, color: context.rd.muted),
+              ),
+              for (final clip in r.voice.forNote(note.id))
+                ProductVoiceClipCard(
+                  key: ValueKey('note-clip-${clip.id}'),
+                  path: clip.path,
+                  name: clip.name,
+                  durationMs: clip.durationMs,
+                  transcribed: clip.transcribed,
+                  transcribing: _transcribingClipId == clip.id,
+                  progressLabel: _transcribingClipId == clip.id && _clipChunkTotal > 0
+                      ? '$_clipChunkDone / $_clipChunkTotal'
+                      : null,
+                  onTranscribe: _transcribingClipId == null ? () => unawaited(_transcribeNoteClip(r, note, clip)) : null,
+                  onDelete: () => unawaited(r.voice.remove(clip.id)),
+                ),
+            ],
             if (r.tags.failure != null) ProductFailureView(r.tags.failure!),
             if (note.proposal != null && note.processing == ProcessingState.completed && optimistic == null)
               _proposal(context, r, note),
@@ -656,4 +840,135 @@ class _NoteEditFormState extends State<_NoteEditForm> {
       );
     },
   );
+}
+
+class _NoteRecordSheet extends StatefulWidget {
+  const _NoteRecordSheet({
+    required this.permission,
+    required this.attachments,
+    required this.createRecorder,
+    required this.onSaved,
+  });
+  final Future<PermissionStatus> Function() permission;
+  final AttachmentStore attachments;
+  final AudioRecorder Function() createRecorder;
+  final Future<void> Function(String path, int durationMs) onSaved;
+
+  @override
+  State<_NoteRecordSheet> createState() => _NoteRecordSheetState();
+}
+
+class _NoteRecordSheetState extends State<_NoteRecordSheet> {
+  AudioRecorder? _recorder;
+  Timer? _tick;
+  DateTime? _startedAt;
+  bool _recording = false;
+  bool _saving = false;
+  String? _path;
+  String? _error;
+  Duration _elapsed = Duration.zero;
+
+  Future<void> _start() async {
+    setState(() => _error = null);
+    try {
+      final status = await widget.permission();
+      if (!status.isGranted) {
+        if (mounted) setState(() => _error = 'Microphone permission is required.');
+        return;
+      }
+      final path = await widget.attachments.newRecordingPath();
+      final recorder = widget.createRecorder();
+      await recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, numChannels: 1, bitRate: 64000), path: path);
+      if (!mounted) {
+        await recorder.cancel();
+        await recorder.dispose();
+        await AttachmentStore.deleteQuietly([path]);
+        return;
+      }
+      _recorder = recorder;
+      _path = path;
+      _startedAt = DateTime.now();
+      _tick = Timer.periodic(const Duration(milliseconds: 250), (_) {
+        if (mounted && _startedAt != null) setState(() => _elapsed = DateTime.now().difference(_startedAt!));
+      });
+      setState(() {
+        _recording = true;
+        _elapsed = Duration.zero;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not start recording.');
+    }
+  }
+
+  Future<void> _stopAndSave() async {
+    final recorder = _recorder;
+    if (recorder == null || _saving) return;
+    _tick?.cancel();
+    setState(() => _saving = true);
+    try {
+      final outPath = await recorder.stop() ?? _path;
+      await recorder.dispose();
+      _recorder = null;
+      if (outPath != null && await File(outPath).exists() && await File(outPath).length() > 0) {
+        await widget.onSaved(outPath, _elapsed.inMilliseconds);
+      }
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'Could not save recording.';
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    final r = _recorder;
+    _recorder = null;
+    if (r != null) {
+      unawaited(r.cancel().catchError((Object _) {}).whenComplete(() => r.dispose().catchError((Object _) {})));
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.rd, l = context.l10n;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        Row(
+          children: [
+            Expanded(child: RdText(l.rdRecordVoiceMemo, size: 21, height: 1.25, weight: FontWeight.w600, serif: true)),
+            RdIconButton('x', label: l.rdCancel, onPressed: () => Navigator.of(context).pop()),
+          ],
+        ),
+        if (_error != null) RdText(_error!, size: 13, color: c.red),
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 14),
+          decoration: BoxDecoration(
+            color: c.surface2,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _recording ? c.lime : c.line),
+          ),
+          child: Column(
+            spacing: 8,
+            children: [
+              Icon(_recording ? Icons.graphic_eq_rounded : Icons.mic_none_rounded, size: 32, color: _recording ? c.lime : c.muted),
+              RdText(Fmt.duration(_elapsed.inMilliseconds), size: 24, weight: FontWeight.w700),
+            ],
+          ),
+        ),
+        if (!_recording)
+          RdButton(l.rdRecordClip, icon: 'mic', onPressed: _start)
+        else
+          RdButton(l.rdSaveClip, loading: _saving, onPressed: _stopAndSave),
+      ],
+    );
+  }
 }

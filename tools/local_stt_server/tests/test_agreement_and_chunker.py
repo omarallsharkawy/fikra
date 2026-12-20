@@ -141,3 +141,38 @@ def test_health_reports_token_valid_without_leaking_secret(monkeypatch):
     assert lan_hdr["token_valid"] is True
     assert usb_ok["token_valid"] is True
     assert "secret123" not in str(lan_missing) and "secret123" not in str(lan_ok)
+
+
+def test_ensure_full_audio_coverage_recovers_song_gaps_and_skips_silence(tmp_path):
+    import array
+    import math
+    import wave
+    from tools.local_stt_server.chunker import SpeechSpan, ensure_full_audio_coverage, pack_speech_chunks
+
+    sr = 16000
+    duration_s = 240  # 4-minute simulated song
+    wav_path = tmp_path / "song.wav"
+    # 0..120s tone (singing/music), 120..180s dead silence, 180..240s tone
+    with wave.open(str(wav_path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        for sec in range(duration_s):
+            if 120 <= sec < 180:
+                wf.writeframes(bytes(sr * 2))
+            else:
+                frame = array.array(
+                    "h",
+                    (int(3000 * math.sin(2 * math.pi * 220 * i / sr)) for i in range(sr)),
+                )
+                wf.writeframes(frame.tobytes())
+
+    # Simulate Silero VAD catching only 0..60s of the song.
+    covered = ensure_full_audio_coverage([SpeechSpan(0.0, 60.0)], wav_path, float(duration_s))
+    assert any(s.start_s <= 60.0 and s.end_s >= 119.5 for s in covered)
+    assert any(s.start_s <= 180.5 and s.end_s >= 239.5 for s in covered)
+    assert not any(s.start_s < 150.0 < s.end_s for s in covered)
+
+    chunks = pack_speech_chunks(covered, target_sec=22.0, max_sec=28.0, overlap_sec=0.4)
+    assert chunks[-1].end_s >= 239.5
+    assert len(chunks) >= 6

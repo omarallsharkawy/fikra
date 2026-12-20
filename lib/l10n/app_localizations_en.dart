@@ -3430,4 +3430,67 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rdDefaultSpace => 'Default';
+
+  @override
+  String get rdImportNotes => 'Import notes';
+
+  @override
+  String get rdDataBackupSection => 'DATA & BACKUP';
+
+  @override
+  String get rdLangSub => 'App display & RTL layout';
+
+  @override
+  String get rdThemeSub => 'Light, dark, or match device';
+
+  @override
+  String get rdProjectsSub => 'Manage workspaces & active space';
+
+  @override
+  String get rdExportSub => 'Save project notes as JSON';
+
+  @override
+  String get rdImportSub => 'Restore notes from JSON backup';
+
+  @override
+  String rdImportedCount(int count) {
+    return 'Imported $count notes';
+  }
+
+  @override
+  String get rdImportEmpty => 'No new notes found to import';
+
+  @override
+  String get rdImportInvalid => 'Invalid notes backup file';
+
+  @override
+  String get rdAudio => 'Audio';
+
+  @override
+  String get rdRecordClip => 'Record';
+
+  @override
+  String get rdSaveClip => 'Save clip';
+
+  @override
+  String get rdVoiceNotePlaceholder =>
+      'Voice note — open to listen or transcribe.';
+
+  @override
+  String get rdAudioRecordings => 'Audio recordings';
+
+  @override
+  String get rdTranscribed => 'Transcribed';
+
+  @override
+  String get rdTranscriptAdded => 'Transcript added to note';
+
+  @override
+  String get rdAddAudio => 'Add audio';
+
+  @override
+  String get rdRecordVoiceMemo => 'Record voice memo';
+
+  @override
+  String get rdImportAudioFile => 'Import audio file';
 }

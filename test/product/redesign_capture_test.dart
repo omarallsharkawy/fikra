@@ -46,7 +46,9 @@ void main() {
         await r.capture.start();
         await r.capture.stop();
         await tester.pumpAndSettle();
-        await tapVisible(tester, find.byKey(const ValueKey('transcribe-product-voice')));
+        final transcribeBtn = find.byKey(const ValueKey('transcribe-product-voice'));
+        await tester.dragUntilVisible(transcribeBtn, find.byType(ListView).first, const Offset(0, -160));
+        await tapVisible(tester, transcribeBtn);
         expect(r.workspace.draft.content, 'بداية الفكرة\n\nReviewed voice text');
         await tester.pump();
         await tester.pump();

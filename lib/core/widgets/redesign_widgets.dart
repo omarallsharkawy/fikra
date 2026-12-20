@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../text_direction.dart';
@@ -466,6 +468,7 @@ class RdPage extends StatelessWidget {
     this.body,
     this.back,
     this.controller,
+    this.physics,
     this.showLogo = false,
   });
   final String title;
@@ -473,6 +476,7 @@ class RdPage extends StatelessWidget {
   final Widget? header, trailing, footer, body;
   final VoidCallback? back;
   final ScrollController? controller;
+  final ScrollPhysics? physics;
   final bool showLogo;
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -512,6 +516,7 @@ class RdPage extends StatelessWidget {
                 body ??
                 ListView(
                   controller: controller,
+                  physics: physics,
                   padding: EdgeInsetsDirectional.fromSTEB(20, 4, 20, 28 + NavigationInset.of(context)),
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   children: children,
@@ -541,7 +546,12 @@ Future<T?> rdSheet<T>(BuildContext context, {required Widget child}) => showModa
     ),
     clipBehavior: Clip.antiAlias,
     child: Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(18, 10, 18, 22 + MediaQuery.viewInsetsOf(context).bottom),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        18,
+        10,
+        18,
+        22 + math.max(MediaQuery.viewInsetsOf(context).bottom, MediaQuery.viewPaddingOf(context).bottom),
+      ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

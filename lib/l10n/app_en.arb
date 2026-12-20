@@ -2274,5 +2274,32 @@
   "rdEdit": "Edit",
   "rdAboutFikrah": "About FIKRAH",
   "rdVersionLabel": "Version 1.2 · Warm Editorial",
-  "rdDefaultSpace": "Default"
+  "rdDefaultSpace": "Default",
+  "rdImportNotes": "Import notes",
+  "rdDataBackupSection": "DATA & BACKUP",
+  "rdLangSub": "App display & RTL layout",
+  "rdThemeSub": "Light, dark, or match device",
+  "rdProjectsSub": "Manage workspaces & active space",
+  "rdExportSub": "Save project notes as JSON",
+  "rdImportSub": "Restore notes from JSON backup",
+  "rdImportedCount": "Imported {count} notes",
+  "@rdImportedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rdImportEmpty": "No new notes found to import",
+  "rdImportInvalid": "Invalid notes backup file",
+  "rdAudio": "Audio",
+  "rdRecordClip": "Record",
+  "rdSaveClip": "Save clip",
+  "rdVoiceNotePlaceholder": "Voice note — open to listen or transcribe.",
+  "rdAudioRecordings": "Audio recordings",
+  "rdTranscribed": "Transcribed",
+  "rdTranscriptAdded": "Transcript added to note",
+  "rdAddAudio": "Add audio",
+  "rdRecordVoiceMemo": "Record voice memo",
+  "rdImportAudioFile": "Import audio file"
 }
