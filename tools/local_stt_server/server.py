@@ -110,7 +110,13 @@ def _run_chunked_transcription(
         engine.active_cancel_event = None
 
 
-def _token_ok(supplied: str | None) -> bool:
+def _is_loopback_host(host: str | None) -> bool:
+    return host in ("127.0.0.1", "::1", "localhost")
+
+
+def _token_ok(supplied: str | None, *, client_host: str | None = None) -> bool:
+    if client_host is not None and _is_loopback_host(client_host):
+        return True
     expected = cfg.auth_token
     if not expected:
         return True
@@ -129,7 +135,8 @@ async def health() -> dict:
 
 @app.delete("/v1/jobs/{job_id}")
 async def cancel_job(request: Request, job_id: str) -> dict:
-    if not _token_ok(request.headers.get("x-fikrah-token") or request.query_params.get("token")):
+    host = request.client.host if request.client else None
+    if not _token_ok(request.headers.get("x-fikrah-token") or request.query_params.get("token"), client_host=host):
         raise HTTPException(status_code=401, detail="Invalid or missing pairing token.")
     ev = _active_jobs.get(job_id)
     if ev is None:
@@ -141,7 +148,8 @@ async def cancel_job(request: Request, job_id: str) -> dict:
 
 @app.post("/v1/transcriptions")
 async def transcribe_upload(request: Request, file: UploadFile = File(...), mode: str = "hybrid"):
-    if not _token_ok(request.headers.get("x-fikrah-token") or request.query_params.get("token")):
+    host = request.client.host if request.client else None
+    if not _token_ok(request.headers.get("x-fikrah-token") or request.query_params.get("token"), client_host=host):
         raise HTTPException(status_code=401, detail="Invalid or missing pairing token.")
     selected_mode = _normalize_mode(mode)
     accept = request.headers.get("accept", "")
@@ -240,8 +248,9 @@ async def transcribe_upload(request: Request, file: UploadFile = File(...), mode
 
 @app.websocket("/ws/live")
 async def live_stream(ws: WebSocket) -> None:
+    host = ws.client.host if ws.client else None
     supplied = ws.query_params.get("token") or ws.headers.get("x-fikrah-token")
-    if not _token_ok(supplied):
+    if not _token_ok(supplied, client_host=host):
         await ws.close(code=4401, reason="Invalid or missing pairing token")
         return
     await ws.accept()
