@@ -174,6 +174,19 @@ class TranscribeEngine:
             if seg.end_sample > seg.start_sample
         ]
 
+    def has_any_speech(self, pcm_f32: array.array, *, min_rms: float = 0.006) -> bool:
+        """True only when audio contains both non-trivial energy and real speech (blocks silence hallucinations)."""
+        if not pcm_f32 or len(pcm_f32) < int(self.cfg.sample_rate * 0.2):
+            return False
+        rms = (sum(x * x for x in pcm_f32) / len(pcm_f32)) ** 0.5
+        if rms < min_rms:
+            return False
+        if self._vad_session is not None:
+            with self._lock:
+                res = self._vad_session.run(pcm_f32, min_speech_ms=160, min_silence_ms=180)
+            return len(res.segments) > 0
+        return True
+
     def trailing_silence_sec(self, pcm_f32: array.array) -> float:
         """Returns seconds elapsed since the last detected speech in the trailing 2.5s window."""
         if not pcm_f32:
@@ -182,7 +195,7 @@ class TranscribeEngine:
         tail = pcm_f32[-window_n:]
         if self._vad_session is not None:
             with self._lock:
-                res = self._vad_session.run(tail, min_speech_ms=100, min_silence_ms=160)
+                res = self._vad_session.run(tail, min_speech_ms=160, min_silence_ms=180)
             if not res.segments:
                 return window_n / float(self.cfg.sample_rate)
             last_end = max(seg.end_sample for seg in res.segments)
@@ -202,12 +215,7 @@ class TranscribeEngine:
         if not pcm_f32:
             return False
         tail = pcm_f32[-min(len(pcm_f32), 16000) :]
-        if self._vad_session is not None:
-            with self._lock:
-                res = self._vad_session.run(tail, min_speech_ms=100, min_silence_ms=180)
-            return len(res.segments) > 0
-        rms = (sum(x * x for x in tail) / len(tail)) ** 0.5
-        return rms >= 0.008
+        return self.has_any_speech(tail)
 
     def transcribe_live_pcm(self, pcm_f32: array.array, *, mode: str = "hybrid") -> str:
         """Ultra-fast live pass on Cohere 2.0 Nano (CUDA ~27-40ms) or 2B when mode='2b'."""

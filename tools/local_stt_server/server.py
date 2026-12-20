@@ -324,6 +324,7 @@ async def live_stream(ws: WebSocket) -> None:
     async def decode_worker() -> None:
         nonlocal last_hyp
         interval_s = max(0.15, cfg.live_decode_interval_ms / 1000.0)
+        pre_speech_cap_bytes = int(0.6 * bytes_per_sec)
         while not stop_event.is_set() and not cancel_event.is_set():
             try:
                 await asyncio.wait_for(dirty_event.wait(), timeout=interval_s)
@@ -336,15 +337,20 @@ async def live_stream(ws: WebSocket) -> None:
                 continue
             snapshot = bytes(seg_pcm)
             pcm_f32 = pcm16_bytes_to_float32(snapshot)
-            silence_s = await asyncio.to_thread(engine.trailing_silence_sec, pcm_f32)
-            natural_pause = len(snapshot) >= min_commit_bytes and silence_s >= cfg.live_pause_commit_sec
-            soft_break = len(snapshot) >= soft_max_bytes and silence_s >= 0.25
-            hard_break = len(snapshot) >= hard_max_bytes
-            if natural_pause or soft_break or hard_break:
-                if last_hyp or len(snapshot) >= min_commit_bytes:
-                    await commit_and_queue_segment(snapshot, last_hyp)
+            has_speech = await asyncio.to_thread(engine.has_any_speech, pcm_f32)
+            # Never decode or commit pure silence (prevents hallucinated words like "صح" at start).
+            if not has_speech and not last_hyp:
+                if len(seg_pcm) > pre_speech_cap_bytes:
+                    del seg_pcm[:-pre_speech_cap_bytes]
                 continue
-            if silence_s < 0.9 or not last_hyp:
+            silence_s = await asyncio.to_thread(engine.trailing_silence_sec, pcm_f32)
+            natural_pause = last_hyp and len(snapshot) >= min_commit_bytes and silence_s >= cfg.live_pause_commit_sec
+            soft_break = has_speech and len(snapshot) >= soft_max_bytes and silence_s >= 0.25
+            hard_break = has_speech and len(snapshot) >= hard_max_bytes
+            if natural_pause or soft_break or hard_break:
+                await commit_and_queue_segment(snapshot, last_hyp)
+                continue
+            if has_speech and silence_s < 0.9:
                 hyp = await asyncio.to_thread(engine.transcribe_live_pcm, pcm_f32, mode=mode)
                 if hyp:
                     last_hyp = hyp
@@ -396,20 +402,15 @@ async def live_stream(ws: WebSocket) -> None:
                     if not full_pcm:
                         await send_json({"type": "final", "text": "", "duration_sec": 0.0, "elapsed_ms": 0})
                         break
-                    if len(seg_pcm) >= int(0.2 * bytes_per_sec):
-                        await commit_and_queue_segment(bytes(seg_pcm), last_hyp)
+                    if len(seg_pcm) >= int(0.25 * bytes_per_sec):
+                        tail_f32 = pcm16_bytes_to_float32(bytes(seg_pcm))
+                        if last_hyp or await asyncio.to_thread(engine.has_any_speech, tail_f32):
+                            await commit_and_queue_segment(bytes(seg_pcm), last_hyp)
                     await refine_queue.put(None)
                     await refine_queue.join()
                     await refiner_task
                     final_text = _join_refined()
-                    if not final_text and len(full_pcm) >= int(0.2 * bytes_per_sec):
-                        full_wav = work_dir / "session_full.wav"
-                        duration_s = await asyncio.to_thread(write_pcm16_wav, bytes(full_pcm), full_wav)
-                        final_text, _ = await asyncio.to_thread(
-                            _run_chunked_transcription, full_wav, duration_s, work_dir, cancel_event, None, mode
-                        )
-                    else:
-                        duration_s = len(full_pcm) / float(bytes_per_sec)
+                    duration_s = len(full_pcm) / float(bytes_per_sec)
                     await send_json(
                         {
                             "type": "final",
